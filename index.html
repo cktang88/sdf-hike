@@ -54,6 +54,29 @@ legend{font-size:14px;color:var(--mut);padding:0;margin-bottom:2px}
 #load p{margin:0;color:#c4a899}
 #load .bar{width:min(320px,70vw);height:6px;background:#3a2620;border-radius:3px;margin:16px auto 0;overflow:hidden}
 #load .bar i{display:block;height:100%;width:0;background:#ff8a4c}
+#pins{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#pins .pin{pointer-events:auto;cursor:pointer}
+#pins .pin text{font:700 12px Archivo,system-ui,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#thumbs button{position:relative;padding:0;border:0;border-radius:8px;overflow:hidden;aspect-ratio:4/3;cursor:pointer;background:var(--line)}
+#thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+#thumbs b{position:absolute;left:4px;top:4px;min-width:20px;height:20px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;display:grid;place-items:center}
+#cmp{position:fixed;inset:0;pointer-events:none}
+#cmp[hidden]{display:none}
+#cBox{position:absolute;overflow:hidden;pointer-events:none;box-shadow:0 0 0 100vmax #000c}
+#cBox img{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cSplit{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;pointer-events:auto;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
+#cSplit::before{content:"";position:absolute;top:0;bottom:0;left:21px;width:2px;background:#fff;box-shadow:0 0 6px #0008}
+#cSplit i{position:relative;width:36px;height:36px;border-radius:50%;background:#fff;color:#2a160e;display:grid;place-items:center;font:700 15px Archivo,system-ui,sans-serif;font-style:normal;box-shadow:0 2px 10px #0006}
+#cCard{left:12px;right:12px;bottom:12px;padding:12px 14px;pointer-events:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;max-width:860px;margin:0 auto}
+#cCard h2{margin:0;font-size:19px;line-height:1.2}
+#cCard p{margin:0;font-size:14px;color:var(--mut)}
+#cCard a{color:var(--acc)}
+#cCard .nums{font-variant-numeric:tabular-nums;color:var(--ink)}
+#cCard .btns{display:flex;gap:6px;grid-row:1/3;grid-column:2}
+#cCard .btns button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700}
+#cCard label{grid-column:1/-1;display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
+body.cmp #hud,body.cmp #bar,body.cmp #panel,body.cmp #gear,body.cmp #pins{display:none}
 @media(max-width:1000px){
   #panel{top:68px}
   #gear{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer}
@@ -65,12 +88,15 @@ legend{font-size:14px;color:var(--mut);padding:0;margin-bottom:2px}
   .sub{display:none}
   dd{font-size:16px}
   #help{display:none}
+  #cCard{grid-template-columns:minmax(0,1fr)}
+  #cCard .btns{grid-row:auto;grid-column:1}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <canvas id="v" aria-label="3D view of the hike"></canvas>
+<svg id="pins" aria-hidden="true"></svg>
 <div id="load"><div><h2>Angels Landing</h2><p id="lmsg">Loading terrain</p><div class="bar"><i id="lbar"></i></div></div></div>
 
 <header id="hud" class="card">
@@ -102,7 +128,9 @@ legend{font-size:14px;color:var(--mut);padding:0;margin-bottom:2px}
     <label class="chk"><input type="checkbox" id="lObj" checked>Boulders and trees</label>
     <label class="chk"><input type="checkbox" id="lOvh" checked>Undercut cliff faces</label>
     <label class="chk"><input type="checkbox" id="lLine" checked>Trail line</label>
+    <label class="chk" id="lPinRow" hidden><input type="checkbox" id="lPin" checked>Photo spots and view cones</label>
   </fieldset>
+  <fieldset id="phSet" hidden><legend>Real photos · open one to stand where it was taken</legend><div id="thumbs"></div></fieldset>
   <label class="row"><span>Quality <output id="oFps"></output></span><select id="tQual">
     <option value="auto" selected>Auto (adapts to your GPU)</option><option value="fast">Fast</option><option value="sharp">Sharp</option>
   </select></label>
@@ -114,6 +142,17 @@ legend{font-size:14px;color:var(--mut);padding:0;margin-bottom:2px}
   <div id="prof" role="slider" aria-label="Position on the trail" tabindex="0" aria-valuemin="0" aria-valuenow="0"><svg id="psvg"></svg></div>
   <p id="meta"><span id="help">Drag to look · Space plays · 1 2 3 switch views · WASD and Q/E fly in Free view</span><span id="foot"></span></p>
 </footer>
+
+<section id="cmp" hidden aria-label="Photo comparison">
+  <div id="cBox"><img id="cImg" alt=""></div>
+  <div id="cSplit" role="presentation"><i aria-hidden="true">⇔</i></div>
+  <div id="cCard" class="card">
+    <div><h2 id="cTtl"></h2><p id="cBy"></p></div>
+    <div class="btns"><button id="cPrev" aria-label="Previous photo">‹</button><button id="cNext" aria-label="Next photo">›</button><button id="cClose" aria-label="Close the comparison">✕</button></div>
+    <p id="cCam" class="nums"></p>
+    <label>Photo<input id="cMix" type="range" min="0" max="100" value="50" aria-label="Divider between photo and render">Render</label>
+  </div>
+</section>
 
 <script id="fs" type="x-shader/x-fragment">
 precision highp float;
@@ -137,6 +176,8 @@ uniform float uN, uMpp, uTop, uHmin, uProg, uSeason;
 uniform vec4 uTB;
 uniform vec4 uHiker;
 uniform vec3 uLay;      // objects, undercuts, trail line
+uniform float uClear;
+uniform vec2 uShift;    // moves the optical centre, so a photo placed above the caption still lines up   // no trees or boulders within this many metres of the camera (photo matching)
 
 float gKind;            // what the last map() call hit: 0 ground, 1 boulder, 2 juniper, 3 cottonwood, 4 hiker, 5 stone
 float gLip;             // how steep the added detail can be: the marcher divides its steps by this
@@ -404,15 +445,15 @@ float map(vec3 p, float t, bool objs, float fpMin){
   if(objs && uLay.x>.5 && nearW(p.xz)>0.){
     float above = p.y-hg;
     if(t<700. && above<9.){
-      float kd; float o = objects(p, 1.-smoothstep(480.,700.,t), fp, kd);
+      float kd; float o = max(objects(p, 1.-smoothstep(480.,700.,t), fp, kd), uClear-length(p-uCam));
       if(o<d){ d=o; gKind=kd; trunk=gTrunk; }
     }
     if(t<1600. && above<hs.w){
-      float kd; float o = bigTrees(p, 1.-smoothstep(1300.,1600.,t), fp, kd);
+      float kd; float o = max(bigTrees(p, 1.-smoothstep(1300.,1600.,t), fp, kd), uClear-length(p-uCam));
       if(o<d){ d=o; gKind=kd; trunk=gTrunk; }
     }
     if(t<160. && above<1.6){
-      float o = shrubs(p, hg, 1.-smoothstep(110.,160.,t), fp);
+      float o = max(shrubs(p, hg, 1.-smoothstep(110.,160.,t), fp), uClear-length(p-uCam));
       if(o<d){ d=o; gKind=6.; trunk=0.; }
     }
     if(t<55. && above<.45 && tread<.5 && riv<.5){
@@ -567,7 +608,7 @@ vec3 cottonwood(){
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 
 void main(){
-  vec2 uv = (2.*gl_FragCoord.xy-uRes)/uRes.y;
+  vec2 uv = (2.*gl_FragCoord.xy-uRes)/uRes.y - uShift;
   vec3 rd = normalize(uRot*vec3(uv,uFocal));
   vec3 ro = uCam;
   float t = march(ro,rd);
@@ -692,6 +733,7 @@ async function fetchBytes(url, onp) {
 
 async function start() {
   const meta = await (await fetch('hike.json')).json();
+  const photosP = fetch('photos.json').then(r => r.ok ? r.json() : []).catch(() => []);
   $('ttl').textContent = meta.name; $('park').textContent = meta.park + ' · rendered with signed distance fields';
   document.querySelector('#load h2').textContent = meta.name;
   $('foot').innerHTML = esc(meta.attribution) + ' Walk lengths are the mapped line, so real distances run a little longer.';
@@ -904,7 +946,7 @@ async function start() {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
   gl.bindVertexArray(gl.createVertexArray());
-  const U = {}; for (const nm of ['uH','uT','uF','uM','uHF','uMF','uFar','uFN','uRes','uCam','uRot','uFocal','uSun','uSunCol','uN','uMpp','uTop','uHmin','uProg','uSeason','uTB','uHiker','uLay']) U[nm] = gl.getUniformLocation(prog, nm);
+  const U = {}; for (const nm of ['uH','uT','uF','uM','uHF','uMF','uFar','uFN','uRes','uCam','uRot','uFocal','uSun','uSunCol','uN','uMpp','uTop','uHmin','uProg','uSeason','uTB','uHiker','uLay','uClear','uShift']) U[nm] = gl.getUniformLocation(prog, nm);
   gl.uniform1i(U.uH, 0); gl.uniform1i(U.uT, 1); gl.uniform1i(U.uF, 2); gl.uniform1i(U.uM, 3); gl.uniform1i(U.uHF, 4); gl.uniform1i(U.uMF, 5);
   gl.uniform4f(U.uFar, F.origin[0], F.origin[1], FNn*fmpp, fmpp); gl.uniform1f(U.uFN, FNn);
   gl.uniform1f(U.uN, N); gl.uniform1f(U.uMpp, mpp); gl.uniform1f(U.uTop, hmaxRel); gl.uniform1f(U.uHmin, meta.hmin);
@@ -912,7 +954,7 @@ async function start() {
 
   // ---- state ----
   const SEASONS = {mar:{doy:79, dst:true, i:0}, jun:{doy:172, dst:true, i:1}, sep:{doy:293, dst:true, i:2}, dec:{doy:355, dst:false, i:3}};
-  const st = {mode:'hike', s:0, playing:false, hour:9.5, season:'mar', speed:30, obj:true, ovh:true, line:true, qual:'auto'};
+  const st = {mode:'hike', s:0, playing:false, hour:9.5, season:'mar', speed:30, obj:true, ovh:true, line:true, pins:true, qual:'auto'};
   const look = {yaw:0, pitch:0}, drone = {yaw:0, el:.42, dist:90};
   const free = {x:0, y:0, z:0, yaw:0, pitch:0};
   let heading = null;
@@ -991,8 +1033,8 @@ async function start() {
       mv('KeyW', fw, sp); mv('ArrowUp', fw, sp); mv('KeyS', fw, -sp); mv('ArrowDown', fw, -sp);
       mv('KeyD', rt, sp); mv('ArrowRight', rt, sp); mv('KeyA', rt, -sp); mv('ArrowLeft', rt, -sp);
       mv('KeyE', [0,1,0], sp); mv('KeyQ', [0,1,0], -sp);
-      free.y = Math.max(free.y, hAny(free.x, free.z)+2);
-      cam = [free.x, free.y, free.z]; f = fwd(free.yaw, free.pitch); focal = 1.6;
+      if (!cmp) free.y = Math.max(free.y, hAny(free.x, free.z)+2);
+      cam = [free.x, free.y, free.z]; f = fwd(free.yaw, free.pitch); focal = cmp ? cmp.focal : 1.6;
     }
     const r = norm(cross(f, [0,1,0])), u = cross(r, f);
     rot.set([r[0], r[1], r[2], u[0], u[1], u[2], f[0], f[1], f[2]]);
@@ -1054,17 +1096,20 @@ async function start() {
   const syncUI = () => {
     $('tTime').value = st.hour; $('oTime').textContent = fmtTime(st.hour);
     $('tSeason').value = st.season; $('tSpeed').value = String(st.speed); $('tQual').value = st.qual;
-    $('lObj').checked = st.obj; $('lOvh').checked = st.ovh; $('lLine').checked = st.line;
+    $('lObj').checked = st.obj; $('lOvh').checked = st.ovh; $('lLine').checked = st.line; $('lPin').checked = st.pins;
   };
   $('tTime').oninput = e => { st.hour = +e.target.value; $('oTime').textContent = fmtTime(st.hour); wake(); };
   $('tSeason').onchange = e => { st.season = e.target.value; $('oTime').textContent = fmtTime(st.hour); wake(); };
   $('tSpeed').onchange = e => { st.speed = +e.target.value; };
   $('tQual').onchange = e => { st.qual = e.target.value; scale = st.qual === 'fast' ? .4 : st.qual === 'sharp' ? 1 : .6; wake(); };
-  for (const [id, k] of [['lObj','obj'],['lOvh','ovh'],['lLine','line']]) $(id).onchange = e => { st[k] = e.target.checked; wake(); };
+  for (const [id, k] of [['lObj','obj'],['lOvh','ovh'],['lLine','line'],['lPin','pins']]) $(id).onchange = e => { st[k] = e.target.checked; wake(); };
   $('gear').onclick = () => { const p = $('panel'), open = p.hidden; p.hidden = !open; $('gear').setAttribute('aria-expanded', String(open)); };
   const mq = matchMedia('(max-width:1000px)');
   const fitPanel = () => { $('panel').hidden = mq.matches; $('gear').setAttribute('aria-expanded', 'false'); };
   mq.addEventListener('change', fitPanel); fitPanel();
+
+  // ---- real photos (see fit_photos.py): where each was taken and which way it looks ----
+  let photos = [], cmp = null;
 
   // ---- elevation profile ----
   const psvg = $('psvg'), prof = $('prof');
@@ -1092,6 +1137,13 @@ async function start() {
       const mid = (sx(sc.a)+sx(sc.b))/2, half = sc.name.length*3.5;
       labels += `<rect x="${sx(sc.a)}" y="${PH-4}" width="${sx(sc.b)-sx(sc.a)}" height="4" fill="var(--acc)"/><text class="m" x="${Math.min(Math.max(mid, half), PW-half)}" y="${PH-8}" text-anchor="middle">${esc(sc.name)}</text>`;
     }
+    const tk = [...photos.entries()].filter(([, p]) => p.near).map(([k, p]) => ({k, p, x0: sx(p.s), x: sx(p.s)}));
+    for (let j = 1; j < tk.length; j++) tk[j].x = Math.max(tk[j].x, tk[j-1].x+23);
+    for (let j = tk.length-1; j >= 0; j--) tk[j].x = Math.min(tk[j].x, j === tk.length-1 ? PW-11 : tk[j+1].x-23);
+    for (const {k, p, x0, x} of tk) {
+      const cy = PH-34;
+      labels += `<g class="pin" data-photo="${k}" style="cursor:pointer"><title>${esc(p.caption)}</title><path d="M${x0},${cy+18}L${x},${cy+10}" fill="none" stroke="var(--ink)" stroke-opacity=".5"/><circle cx="${x0}" cy="${cy+18}" r="2" fill="var(--ink)"/><circle cx="${x}" cy="${cy}" r="10.5" fill="#1d1d1d" stroke="var(--bg)" stroke-width="2"/><text x="${x}" y="${cy+4}" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:700">${k+1}</text></g>`;
+    }
     psvg.innerHTML = `<defs><clipPath id="walked"><rect id="wclip" x="0" y="0" width="0" height="${PH}"/></clipPath></defs>
       <path d="${area}" fill="var(--acc)" fill-opacity=".12"/><path d="${area}" fill="var(--acc)" fill-opacity=".35" clip-path="url(#walked)"/>
       <path d="${line}" fill="none" stroke="var(--acc)" stroke-width="2"/>${labels}
@@ -1102,7 +1154,7 @@ async function start() {
   const setS = s => { st.s = Math.min(Math.max(s, 0), total); if (st.s >= total && st.playing) { setPlay(false); if (st.mode === 'hike') pano = 2*Math.PI; } wake(); };
   let pDrag = false;
   const pAt = e => { const r = prof.getBoundingClientRect(); setS((e.clientX-r.left)/r.width*total); };
-  prof.addEventListener('pointerdown', e => { pDrag = true; prof.setPointerCapture(e.pointerId); pAt(e); });
+  prof.addEventListener('pointerdown', e => { const ph = e.target.closest('[data-photo]'); if (ph) { openPhoto(+ph.dataset.photo); return; } pDrag = true; prof.setPointerCapture(e.pointerId); pAt(e); });
   prof.addEventListener('pointermove', e => { if (pDrag) pAt(e); });
   prof.addEventListener('pointerup', () => pDrag = false);
   prof.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { setS(st.s+50); e.preventDefault(); } if (e.key === 'ArrowLeft') { setS(st.s-50); e.preventDefault(); } });
@@ -1127,6 +1179,128 @@ async function start() {
     prof.setAttribute('aria-valuetext', `${(st.s/1000).toFixed(2)} km, ${sec}`);
   }
 
+  // ---- photo spots: pins with view cones over the render, and the side-by-side view ----
+  const pinsEl = $('pins'), D2R = Math.PI/180;
+  const project = (x, y, z) => {
+    const v = [x-cam[0], y-cam[1], z-cam[2]];
+    const cz = v[0]*rot[6]+v[1]*rot[7]+v[2]*rot[8];
+    if (cz < .5) return null;
+    const W = cv.clientWidth, Hh = cv.clientHeight;
+    return [W/2 + (v[0]*rot[0]+v[1]*rot[1]+v[2]*rot[2])/cz*focal*Hh/2, Hh/2 - (v[0]*rot[3]+v[1]*rot[4]+v[2]*rot[5])/cz*focal*Hh/2, cz];
+  };
+  const seen = (x, y, z) => {   // a coarse terrain test between the eye and the point
+    for (let k = 1; k < 24; k++) { const t = k/24, px = cam[0]+(x-cam[0])*t, py = cam[1]+(y-cam[1])*t, pz = cam[2]+(z-cam[2])*t; if (hAny(px, pz) > py+1) return false; }
+    return true;
+  };
+  function drawPins() {
+    if (!photos.length || !st.pins || cmp) { if (pinsEl.firstChild) pinsEl.innerHTML = ''; return; }
+    let out = '';
+    const order = photos.map((p, k) => [k, Math.hypot(p.x-cam[0], p.z-cam[2])]).sort((a, b) => b[1]-a[1]);
+    for (const [k, dist] of order) {
+      const p = photos[k], gy = hAny(p.x, p.z), ey = gy+1.6;
+      if (dist < 4 || dist > 6000) continue;
+      const L = Math.max(25, dist*.12), hd = p.heading*D2R, hf = Math.min(p.hfov, 160)*D2R/2;
+      const a = project(p.x, ey, p.z); if (!a) continue;
+      const fan = []; for (let j = 0; j <= 8; j++) { const t = hd-hf+2*hf*j/8; const q = project(p.x+Math.sin(t)*L, ey+Math.tan(p.pitch*D2R)*L, p.z-Math.cos(t)*L); if (q) fan.push(q); }
+      const g = project(p.x, gy, p.z), top = project(p.x, ey+Math.max(6, dist*.025), p.z);
+      const op = seen(p.x, ey+1, p.z) ? 1 : .35;
+      out += `<g class="pin" data-photo="${k}" opacity="${op}"><title>${esc(p.caption)}</title>`;
+      if (fan.length > 1) out += `<path d="M${a[0].toFixed(1)},${a[1].toFixed(1)}${fan.map(q => 'L'+q[0].toFixed(1)+','+q[1].toFixed(1)).join('')}Z" fill="#ff8a4c" fill-opacity=".28" stroke="#ff8a4c" stroke-width="1.5"/>`;
+      if (g && top) out += `<line x1="${g[0].toFixed(1)}" y1="${g[1].toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}" stroke="#fff" stroke-width="2"/>`;
+      const c = top || a;
+      out += `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="13" fill="#1d1d1d" stroke="#fff" stroke-width="2"/><text x="${c[0].toFixed(1)}" y="${(c[1]+.5).toFixed(1)}">${k+1}</text></g>`;
+    }
+    pinsEl.innerHTML = out;
+  }
+  pinsEl.addEventListener('click', e => { const g = e.target.closest('[data-photo]'); if (g) openPhoto(+g.dataset.photo); });
+
+  // the photo, contained in the window; the render's lens is set so the two line up
+  function layoutCmp() {
+    if (!cmp) return;
+    // fit the photo in the space above the caption card, and move the render's optical centre to the photo's
+    const p = photos[cmp.k], W = innerWidth, Hh = innerHeight;
+    const ah = Math.max(Hh*.45, $('cCard').getBoundingClientRect().top - 8);
+    const k = Math.min(W/p.w, ah/p.h), bw = p.w*k, bh = p.h*k;
+    const fpx = p.proj === 'cyl' ? bw/(p.hfov*D2R) : (bw/2)/Math.tan(p.hfov*D2R/2);
+    cmp.focal = fpx/(Hh/2);
+    cmp.box = [(W-bw)/2, (ah-bh)/2, bw, bh];
+    cmp.shift = [0, (Hh/2 - ah/2)/(Hh/2)];
+    $('cSplit').style.top = cmp.box[1]+'px'; $('cSplit').style.bottom = 'auto'; $('cSplit').style.height = bh+'px';
+    Object.assign($('cBox').style, {left: cmp.box[0]+'px', top: cmp.box[1]+'px', width: bw+'px', height: bh+'px'});
+    placeSplit();
+  }
+  function placeSplit() {
+    const [x0, , bw] = cmp.box, x = x0 + bw*cmp.mix;
+    $('cSplit').style.left = x + 'px';
+    $('cImg').style.clipPath = `inset(0 ${(100-cmp.mix*100).toFixed(2)}% 0 0)`;
+    $('cMix').value = Math.round(cmp.mix*100);
+  }
+  const monthSeason = m => m <= 2 || m === 12 ? 'dec' : m <= 4 ? 'mar' : m <= 8 ? 'jun' : 'sep';
+  function openPhoto(k) {
+    k = (k + photos.length) % photos.length;
+    const p = photos[k];
+    if (!cmp) cmp = {mix: .5, back: {st: {...st}, free: {...free}}};
+    cmp.k = k;
+    setPlay(false);
+    if (p.near) st.s = p.s;
+    const d = p.date.match(/^(\d+)-(\d+)-(\d+)(?:T(\d+):(\d+))?/);
+    if (d) { st.season = monthSeason(+d[2]); if (d[4]) st.hour = Math.min(20, Math.max(5.5, +d[4] + d[5]/60)); else if (/sunset/i.test(p.caption)) st.hour = 18.9; }
+    syncUI();
+    if (st.mode !== 'free') setMode('free');
+    // on the trail, stand where the hike view stands (the trail bench, eye 1.7 m); elsewhere clear the rock detail
+    const tp = posAt(p.s), onTrail = p.near && Math.hypot(tp[0]-p.x, tp[2]-p.z) < 3;
+    // eye 1.7 m over the higher of the trail bench and the rock (on a crest the smoothed trail runs below it), plus the rock relief
+    const ex = onTrail ? tp[0] : p.x, ez = onTrail ? tp[2] : p.z;
+    let gmax = onTrail ? tp[1] : -1e9;
+    for (let a = 0; a < 8; a++) gmax = Math.max(gmax, hAny(ex+Math.sin(a*Math.PI/4)*1.5, ez+Math.cos(a*Math.PI/4)*1.5));
+    Object.assign(free, {x: ex, z: ez, y: Math.max(gmax, hAny(ex, ez)) + 1.7 + .8});
+    Object.assign(free, {yaw: p.heading*D2R, pitch: p.pitch*D2R});
+    $('cImg').src = 'photos/' + p.id + '.jpg';
+    $('cImg').alt = p.caption;
+    $('cTtl').textContent = `${k+1}. ${p.caption}`;
+    $('cBy').innerHTML = `${esc(p.author)} · ${esc(p.date.slice(0, 10))} · ${esc(p.license)} · <a href="${esc(p.src)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+    const rec = p.recordedHeading != null ? `; the camera recorded ${Math.round(p.recordedHeading)}°` : '';
+    $('cCam').textContent = `Stand point ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} (geotag) · facing ${Math.round(p.heading)}°${rec} · tilt ${p.pitch > 0 ? '+' : ''}${p.pitch.toFixed(1)}° · ${p.proj === 'cyl' ? 'panorama ' : ''}${Math.round(p.hfov)}° wide · skyline fit within ${p.err.toFixed(1)}°`;
+    document.body.classList.add('cmp'); $('cmp').hidden = false;
+    layoutCmp(); wake();
+  }
+  function closePhoto() {
+    if (!cmp) return;
+    const b = cmp.back; cmp = null;
+    Object.assign(free, b.free); st.s = b.st.s; st.hour = b.st.hour; st.season = b.st.season;
+    syncUI(); setMode(b.st.mode);
+    document.body.classList.remove('cmp'); $('cmp').hidden = true; wake();
+  }
+  $('cPrev').onclick = () => openPhoto(cmp.k-1); $('cNext').onclick = () => openPhoto(cmp.k+1); $('cClose').onclick = closePhoto;
+  $('cMix').oninput = e => { cmp.mix = e.target.value/100; placeSplit(); };
+  {
+    const sp = $('cSplit'); let on = false;
+    const mv = e => { if (!on) return; const [x0, , bw] = cmp.box; cmp.mix = Math.min(1, Math.max(0, (e.clientX-x0)/bw)); placeSplit(); };
+    sp.addEventListener('pointerdown', e => { on = true; sp.setPointerCapture(e.pointerId); mv(e); });
+    sp.addEventListener('pointermove', mv);
+    sp.addEventListener('pointerup', () => on = false); sp.addEventListener('pointercancel', () => on = false);
+  }
+  addEventListener('resize', layoutCmp);
+  addEventListener('keydown', e => {
+    if (!cmp) return;
+    if (e.key === 'Escape') closePhoto();
+    else if (e.key === ']' || e.key === 'PageDown') openPhoto(cmp.k+1);
+    else if (e.key === '[' || e.key === 'PageUp') openPhoto(cmp.k-1);
+  });
+
+  photosP.then(list => {
+    photos = list.map(p => {
+      let best = 1e9, bi = 0;
+      for (let i = 0; i < n; i++) { const d = Math.hypot(P[i][0]-p.x, P[i][1]-p.z); if (d < best) { best = d; bi = i; } }
+      return {...p, s: S[bi], off: best, near: best < 150};
+    }).sort((a, b) => (a.near ? a.s : -1) - (b.near ? b.s : -1));
+    if (!photos.length) return;
+    $('lPinRow').hidden = false; $('phSet').hidden = false;
+    $('thumbs').innerHTML = photos.map((p, k) => `<button data-photo="${k}" title="${esc(p.caption)}" aria-label="Photo ${k+1}: ${esc(p.caption)}"><img src="photos/${p.id}_t.jpg" alt="" loading="lazy"><b>${k+1}</b></button>`).join('');
+    $('thumbs').onclick = e => { const b = e.target.closest('[data-photo]'); if (b) openPhoto(+b.dataset.photo); };
+    drawProfile(); wake();
+  });
+
   // ---- render loop with adaptive resolution ----
   let scale = .6, need = true, lastT = performance.now(), stillDone = false, idle = 0, slow = 0, fast = 0;
   const wake = () => { need = true; stillDone = false; };
@@ -1140,9 +1314,11 @@ async function start() {
     gl.uniform3fv(U.uSun, sd); gl.uniform3fv(U.uSunCol, sunColor(sd[1]));
     gl.uniform1f(U.uProg, st.s); gl.uniform1f(U.uSeason, SEASONS[st.season].i);
     const hp = posAt(st.s);
-    gl.uniform4f(U.uHiker, hp[0], hp[1], hp[2], st.mode === 'hike' ? 0 : 1);
-    gl.uniform3f(U.uLay, +st.obj, +st.ovh, +st.line);
+    gl.uniform4f(U.uHiker, hp[0], hp[1], hp[2], st.mode === 'hike' || cmp ? 0 : 1);
+    gl.uniform3f(U.uLay, +st.obj, +st.ovh, +st.line); gl.uniform1f(U.uClear, cmp ? 12 : 0);
+    gl.uniform2f(U.uShift, cmp ? cmp.shift[0] : 0, cmp ? cmp.shift[1] : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    drawPins();
   }
   function frame(now) {
     const dt = Math.min(.1, (now-lastT)/1000); lastT = now;
@@ -1165,7 +1341,7 @@ async function start() {
 
   // ---- keep the view across page updates ----
   const hot = window.claude?.hot;
-  hot?.snapshot?.(() => ({st: {...st, playing:false}, look, drone, free}));
+  hot?.snapshot?.(() => cmp ? {st: {...cmp.back.st, playing:false}, look, drone, free: cmp.back.free} : {st: {...st, playing:false}, look, drone, free});
   const boot = d => {
     if (d?.st) Object.assign(st, d.st);
     if (d?.look) Object.assign(look, d.look);
@@ -1176,7 +1352,7 @@ async function start() {
     requestAnimationFrame(frame);
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
-  window.__hike = {st, setS, setMode, total, wake};
+  window.__hike = {st, setS, setMode, total, wake, openPhoto, closePhoto, get photos() { return photos; }};
 }
 }
 </script>

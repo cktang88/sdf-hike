@@ -1,0 +1,135 @@
+[
+ {
+  "id": "great-white-throne",
+  "file": "3.jpg",
+  "title": "Great White Throne (3679607848).jpg",
+  "author": "Greg Willis",
+  "license": "CC BY-SA 2.0",
+  "date": "2009-07-01T16:18",
+  "lat": 37.265788,
+  "lon": -112.9484,
+  "caption": "Great White Throne from the Virgin River near the Grotto",
+  "hrange": [
+   110,
+   170
+  ],
+  "skyv": 170
+ },
+ {
+  "id": "scout-lookout-north",
+  "file": "2.jpg",
+  "title": "From Scout Lookout, Angels Landing Trail (3678795871).jpg",
+  "author": "Greg Willis",
+  "license": "CC BY-SA 2.0",
+  "date": "2009-07-01T16:17",
+  "lat": 37.269488,
+  "lon": -112.9483,
+  "caption": "Down Zion Canyon, Angels Landing",
+  "hrange": [
+   140,
+   250
+  ]
+ },
+ {
+  "id": "canyon-from-landing",
+  "file": "4.jpg",
+  "title": "Zion Canyon from Angels Landing (3678784967).jpg",
+  "author": "Greg Willis",
+  "license": "CC BY-SA 2.0",
+  "date": "2009-07-01T16:13",
+  "lat": 37.269311,
+  "lon": -112.948101,
+  "caption": "Zion Canyon from Angels Landing",
+  "hrange": [
+   140,
+   250
+  ]
+ },
+ {
+  "id": "diliff-south",
+  "file": "6.jpg",
+  "title": "Zion angels landing view.jpg",
+  "author": "Diliff",
+  "license": "CC BY-SA 3.0",
+  "date": "2004-09-13",
+  "lat": 37.26916667,
+  "lon": -112.94833333,
+  "caption": "Down Zion Canyon at sunset, Angels Landing",
+  "hrange": [
+   150,
+   240
+  ],
+  "skyv": 150
+ },
+ {
+  "id": "angels-view-3",
+  "file": "19.jpg",
+  "title": "Angel's view 3 (16293278916).jpg",
+  "author": "Akos Kokai",
+  "license": "CC BY 2.0",
+  "date": "2014-12-29T11:24",
+  "lat": 37.270358,
+  "lon": -112.949316,
+  "caption": "Down canyon from near Scout Lookout",
+  "hrange": [
+   150,
+   250
+  ]
+ },
+ {
+  "id": "angels-view-5",
+  "file": "20.jpg",
+  "title": "Angel's view 5 (15699339653).jpg",
+  "author": "Akos Kokai",
+  "license": "CC BY 2.0",
+  "date": "2014-12-29T11:34",
+  "lat": 37.269233,
+  "lon": -112.947845,
+  "caption": "Down canyon from the summit",
+  "hrange": [
+   160,
+   250
+  ],
+  "skyv": 170
+ },
+ {
+  "id": "observation-point-trail",
+  "file": "9.jpg",
+  "title": "Observation Point from Angels Landing Trail.jpg",
+  "author": "Dave Conger",
+  "license": "CC BY 2.0",
+  "date": "2019-09-11T10:32",
+  "lat": 37.269419,
+  "lon": -112.947969,
+  "heading": 78.4,
+  "caption": "Observation Point from the summit",
+  "hrange": [
+   20,
+   100
+  ]
+ },
+ {
+  "id": "observation-point-view",
+  "file": "10.jpg",
+  "title": "Angel's Landing view of Observation Point.jpg",
+  "author": "Tim Sackton",
+  "license": "CC BY-SA 2.0",
+  "date": "2014-05-24T12:11",
+  "lat": 37.269298,
+  "lon": -112.947843,
+  "heading": 81,
+  "proj": "cyl",
+  "fovs": [
+   60,
+   70,
+   80,
+   90,
+   100,
+   110,
+   120,
+   130,
+   140
+  ],
+  "caption": "Observation Point from the summit"
+ }
+]

@@ -38,6 +38,41 @@ Shading adds the sandstone layers by elevation (Kayenta red, then Navajo red, sa
 
 The page lowers its render resolution while things move, to hold its frame rate, and renders one full-resolution frame when you stop.
 
+## Real photos, placed where they were taken
+
+The page has eight geotagged photos from Wikimedia Commons. Each one has a pin in the scene, a cone showing its view direction and width, and a numbered marker on the elevation profile. To open one, click its pin, its marker on the profile, or its thumbnail under Settings. The page then puts the camera where the photo was taken. It uses the photo's compass heading, tilt and lens width, and the photo's date and time for the sun. A divider swipes between the photo and the render.
+
+The photos come with a position only. Their geotags are good to tens of metres, and only two of them record a heading. `fit_photos.py` works out the rest by matching each photo's skyline to the skyline the elevation model gives from that spot:
+
+1. **Stand point.** Within 80 m of the trail, the camera moves to the nearest trail point, because these were taken by hikers on the trail. The Great White Throne photo was taken by the river, so it stays at its geotag.
+2. **Horizon.** From that point, it finds the terrain's highest elevation angle on every bearing, every 0.25°, out to 11 km. This uses both grids and allows for earth curvature and refraction.
+3. **Photo skyline.** In each column of the photo, it finds the first run of terrain pixels: red rock, plants or shadow, as opposed to blue sky or cloud.
+4. **Camera.** A pinhole camera, or a cylinder for a stitched panorama, turns columns into bearings and rows into elevation angles. A grid search over heading and horizontal field of view sets the tilt from the median offset. The score is the mean error of the best 80 % of columns, so trees in front of the skyline do no harm.
+
+In a canyon, the skyline facing one way can match about as well as facing the other way. So each photo searches only the bearings its subject allows: down-canyon views search south, Observation Point northeast, the Great White Throne southeast. Where the camera recorded a heading, it is shown next to the fitted one. Every fit leaves an overlay of the predicted skyline on the photo in `fit/` (not committed), which you can check by eye.
+
+| Photo | By, licence | Facing | Tilt | Width | Skyline error |
+|---|---|---|---|---|---|
+| Great White Throne from the Virgin River near the Grotto | Greg Willis, CC BY-SA 2.0 | 139° | +28.7° | 28° | 0.8° |
+| Down Zion Canyon, Angels Landing | Greg Willis, CC BY-SA 2.0 | 182° | -3.5° | 36° | 0.5° |
+| Zion Canyon from Angels Landing | Greg Willis, CC BY-SA 2.0 | 202° | -8.1° | 56° | 0.6° |
+| Down Zion Canyon at sunset, Angels Landing | Diliff, CC BY-SA 3.0 | 200° | -5.2° | 32° | 0.4° |
+| Down canyon from near Scout Lookout | Akos Kokai, CC BY 2.0 | 202° | -4.3° | 28° | 1.0° |
+| Down canyon from the summit | Akos Kokai, CC BY 2.0 | 198° | -12.3° | 58° | 0.3° |
+| Observation Point from the summit | Dave Conger, CC BY 2.0 | 54° (camera: 78°) | +3.8° | 36° | 0.9° |
+| Observation Point from the summit | Tim Sackton, CC BY-SA 2.0 | 92° (camera: 81°) | -3.2° | 70° | 1.1° |
+
+Errors are the mean gap between the predicted and photographed skyline over the best 80 % of columns. Three candidates were left out:
+- a summit panorama whose geotag is 270 m below the summit;
+- a cliff close-up with no skyline;
+- a stitched 120° panorama that fits no single lens.
+
+A batch of Flickr uploads that all share one placeholder coordinate was also left out.
+
+```sh
+python3 fit_photos.py photos_src.json   # downloads 1280 px thumbnails to .cache/photos, writes photos.json, photos/ and fit/
+```
+
 ## Make another hike
 
 `prep_hike.py` fetches the elevation tiles and OpenStreetMap ways and writes `terrain.png`, `terrain_far.png` and `hike.json`:
@@ -69,4 +104,5 @@ Requirements: Python 3 with numpy and Pillow.
 
 - Elevation: USGS 3DEP via [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (public domain in the US).
 - Trail, river, road and place names: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
+- Photos in `photos/`: from Wikimedia Commons, each under its own licence (CC BY 2.0, CC BY-SA 2.0 or CC BY-SA 3.0) and credited in `photos.json` and on the page with a link to its file page. They are reduced to 1280 px and otherwise unaltered.
 - Inspired by SDF terrain demos such as the "mote" engine teaser by @3merillon. That engine's code is not public, and nothing here is taken from it.
