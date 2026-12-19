@@ -120,10 +120,14 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 out vec4 fragColor;
-uniform sampler2D uH;   // RGBA32F: height above uHmin (m), slope bound nearby, local slope, unused
+uniform sampler2D uH;   // RGBA32F: height above uHmin (m), slope bound nearby, local slope, how high things can stand above it
 uniform sampler2D uT;   // RGBA16F: distance to trail (m), trail height minus ground (m), distance along trail (m)
 uniform sampler2D uF;   // RG16F: distance to river, distance to road (m)
-uniform sampler2D uM;   // RGBA16F: highest ground within 24, 90, 350 and 1200 m
+uniform sampler2D uM;   // RGBA16F: highest ground plus allowance within 24, 90, 350 and 1200 m
+uniform sampler2D uHF;  // RGBA32F: the wide coarse grid, same channels as uH
+uniform sampler2D uMF;  // RGBA16F: its highest-ground field
+uniform vec4 uFar;      // coarse grid origin x, z, width (m), metres per texel
+uniform float uFN;      // coarse grid size in texels
 uniform vec2 uRes;
 uniform vec3 uCam;
 uniform mat3 uRot;
@@ -139,19 +143,35 @@ float gLip;             // how steep the added detail can be: the marcher divide
 float gTrunk;           // 1 when the last hit on a tree was its trunk
 
 // ---------- data lookups ----------
+// two grids: the detailed one around the trail (uH) and a wide coarse one for the distant views (uHF)
 #ifndef HWLIN
-vec4 tx(vec2 i){ float n2=2.*uN; vec2 m=mod(i,n2); m=mix(m,n2-1.-m,step(uN,m)); return texelFetch(uH,ivec2(m),0); }
-#endif
-vec4 hraw(vec2 xz){
-#ifdef HWLIN
-  return texture(uH, xz/(uN*uMpp));
+vec4 tx(sampler2D s, vec2 i, float n){ float n2=2.*n; vec2 m=mod(i,n2); m=mix(m,n2-1.-m,step(n,m)); return texelFetch(s,ivec2(m),0); }
+vec4 bil(sampler2D s, vec2 uv, float n){ vec2 t=uv*n-.5; vec2 i=floor(t), f=t-i;
+  return mix(mix(tx(s,i,n),tx(s,i+vec2(1,0),n),f.x), mix(tx(s,i+vec2(0,1),n),tx(s,i+vec2(1,1),n),f.x), f.y); }
+#define SAMP(s,uv,n) bil(s,uv,n)
 #else
-  vec2 t=xz/uMpp-.5; vec2 i=floor(t), f=t-i;
-  return mix(mix(tx(i),tx(i+vec2(1,0)),f.x), mix(tx(i+vec2(0,1)),tx(i+vec2(1,1)),f.x), f.y);
+#define SAMP(s,uv,n) texture(s,uv)
 #endif
+float nearW(vec2 xz){ float W=uN*uMpp; vec2 e=min(xz,W-xz); return smoothstep(0.,400.,min(e.x,e.y)); }
+vec4 hraw(vec2 xz){
+  float w = nearW(xz);
+  if(w>=1.) return SAMP(uH, xz/(uN*uMpp), uN);
+  vec4 f = SAMP(uHF, (xz-uFar.xy)/uFar.z, uFN);
+  if(w<=0.) return f;
+  vec4 n = SAMP(uH, xz/(uN*uMpp), uN);
+  vec4 r = mix(f,n,w);
+  r.y = max(n.y,f.y)+abs(n.x-f.x)*.004;
+  r.w = max(n.w,f.w);
+  return r;
+}
+vec4 hmax(vec2 xz){
+  vec4 f = texture(uMF,(xz-uFar.xy)/uFar.z);
+  float W = uN*uMpp;
+  if(xz.x<0.||xz.y<0.||xz.x>W||xz.y>W) return f;
+  return max(f, texture(uM, xz/W));
 }
 vec4 trl(vec2 xz){ vec2 uv=(xz-uTB.xy)/uTB.zw; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return vec4(60.,0.,0.,0.); return texture(uT,uv); }
-vec2 fts(vec2 xz){ vec2 uv=xz/(uN*uMpp); if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return vec2(99.); return texture(uF,uv).rg; }
+vec2 fts(vec2 xz){ vec2 uv=xz/(uN*uMpp); if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return vec2(999.); return texture(uF,uv).rg; }
 float pixA(){ return 2./(uRes.y*uFocal); }
 
 // ---------- noise ----------
@@ -213,6 +233,28 @@ float sdTree(vec3 q, float R, float tall, float seed, float fp){
   return min(tr,c);
 }
 
+// a ponderosa pine: a tall trunk under a narrow, lumpy spire of foliage
+float sdPine(vec3 q, float R, float tall, float seed, float fp){
+  float H = R*tall;
+  vec3 qt = q; qt.y -= clamp(q.y,0.,H); float tr = length(qt)-R*.09;
+  vec3 c = q-vec3(0.,H*.68,0.); vec3 rad = vec3(R,H*.42,R);
+  float k0 = length(c/rad), k1 = length(c/(rad*rad)); float cn = k0*(k0-1.)/k1;
+  cn += (n3(q*1.4/R+seed)-.5)*R*.6+(n3(q*5./R+seed)-.5)*R*.15*(1.-smoothstep(.04,.2,fp));
+  gTrunk = tr<cn ? 1. : 0.;
+  return min(tr,cn);
+}
+
+// tree cover, 0..1: the green canyon floor by the river, wooded slopes and ledges, ponderosa forest on the rims
+float treeCover(float sl, float E, float rivD, out float ripar, out float rim){
+  float floorZ = 1.-smoothstep(1330.,1375.,E);
+  ripar = floorZ*(1.-smoothstep(60.,230.,rivD));
+  float gentle = smoothstep(1.15,.35,sl);
+  rim = smoothstep(1850.,1950.,E)*gentle;
+  float c = gentle*mix(.6,.5,floorZ);
+  c *= 1.-.5*smoothstep(1650.,1760.,E)*(1.-smoothstep(1800.,1880.,E));   // bare slickrock domes
+  return max(max(c,ripar*.9),rim*.9);
+}
+
 // ---------- the distance field ----------
 float groundH(vec2 xz, vec4 hs, vec4 tr, vec2 ft, float lod, float rk){
   float bench = 1.-smoothstep(1.1,2.6,tr.x);
@@ -228,21 +270,21 @@ float objects(vec3 p, float lod, float fp, out float kind){
   vec2 c = floor(p.xz/CELL);
   vec2 cc = (c+.5)*CELL;
   vec2 f = p.xz-cc;
-  float edge = CELL*.5-max(abs(f.x),abs(f.y))+.35;
+  float edge = max(CELL*.5-max(abs(f.x),abs(f.y))+.35, fp);   // never thinner than a pixel, so cell walls are never hit
   kind = 0.;
   if(lod<.05) return edge;
   vec4 r = h42(c);
   vec4 hs = hraw(cc); vec4 tr = trl(cc); vec2 ft = fts(cc);
   if(tr.x<4.5 || ft.y<7. || ft.x<8.) return edge;
   float sl = hs.z, E = hs.x+uHmin;
-  bool riverside = E<1345. && ft.x<90.;
+  float ripar, rim; float cov = treeCover(sl,E,ft.x,ripar,rim);
   float talus = smoothstep(1.5,4.,hs.y)*smoothstep(1.3,.5,sl);
-  float pTree = smoothstep(.95,.35,sl)*(E<1345. ? (riverside?.7:.3) : .3)*(1.-talus*.7);
-  float pRock = smoothstep(.25,.8,sl)*smoothstep(2.6,1.4,sl)*.55+.14+talus*.5;
+  float pTree = cov*.8*(1.-talus*.6);
+  float pRock = (smoothstep(.25,.8,sl)*smoothstep(2.6,1.4,sl)*.5+.1+talus*.5)*(1.-ripar*.8);
   vec3 rad; float yoff, R;
   if(r.z<pTree){
-    kind = riverside ? 3. : 2.;
-    R = kind>2.5 ? mix(1.6,2.3,r.w) : mix(.7,1.6,r.w*r.w);
+    kind = ripar>.5 ? 3. : 2.;
+    R = kind>2.5 ? mix(1.4,2.3,r.w) : mix(.7,1.7,r.w*r.w);
     if(kind>2.5 && uSeason>2.5) R *= .8;
     rad = vec3(R*1.55); yoff = 0.;
   } else if(r.z<pTree+pRock){
@@ -260,17 +302,60 @@ float objects(vec3 p, float lod, float fp, out float kind){
     d = sdRock(q,rad);
     if(d<R*.3){ float lp; d += rockDetail(q*1.7+r.w*50., fp*1.7, R*.12, lp)/1.7; gLip = max(gLip,1.+lp); }
   } else {
-    d = sdTree(q, R, kind>2.5 ? 2.2 : 1.05, r.w*97., fp);
+    d = sdTree(q, R, kind>2.5 ? 2. : 1.+.5*r.y, r.w*97., fp);
   }
   return min(d, edge);
 }
 
+// big trees, one chance per 16 m cell: cottonwood groves by the river, ponderosa pines on the rims
+const float BCELL = 16.;
+float bigTrees(vec3 p, float lod, float fp, out float kind){
+  vec2 c = floor(p.xz/BCELL); vec2 cc = (c+.5)*BCELL; vec2 f = p.xz-cc;
+  float edge = max(BCELL*.5-max(abs(f.x),abs(f.y))+.5, fp);
+  kind = 0.;
+  if(lod<.05) return edge;
+  vec4 r = h42(c+vec2(311.,17.));
+  vec4 hs = hraw(cc); vec4 tr = trl(cc); vec2 ft = fts(cc);
+  if(tr.x<7. || ft.y<9. || ft.x<9.) return edge;
+  float ripar, rim; treeCover(hs.z,hs.x+uHmin,ft.x,ripar,rim);
+  float R, tall;
+  if(r.z<ripar*.75){ kind = 3.; R = mix(3.,4.4,r.w); tall = 2.3; if(uSeason>2.5) R *= .85; }
+  else if(r.z<rim*.6){ kind = 7.; R = mix(2.,3.2,r.w); tall = 3.6; }
+  else return edge;
+  R *= lod;
+  vec2 oc = cc+(r.xy-.5)*2.*max(BCELL*.45-R*1.6,0.);
+  float hg = groundH(oc,hraw(oc),tr,ft,1.,1.);
+  vec3 q = p-vec3(oc.x,hg,oc.y);
+  float a = r.x*6.283; q.xz = mat2(cos(a),sin(a),-sin(a),cos(a))*q.xz;
+  return min(kind>6.5 ? sdPine(q,R,tall,r.w*91.,fp) : sdTree(q,R,tall,r.w*97.,fp), edge);
+}
+
+// shrubs, one chance per 3.2 m cell: manzanita, oak brush and sage, 0.4 to 1.5 m tall
+const float SC = 3.2;
+float shrubs(vec3 p, float hg, float lod, float fp){
+  vec2 c = floor(p.xz/SC); vec2 cc = (c+.5)*SC; vec2 f = p.xz-cc;
+  float edge = max(SC*.5-max(abs(f.x),abs(f.y))+.15, fp);
+  if(lod<.05) return edge;
+  vec4 r = h42(c+vec2(19.,701.));
+  vec4 hs = hraw(cc); vec4 tr = trl(cc); vec2 ft = fts(cc);
+  if(tr.x<2.6 || ft.y<5. || ft.x<6.) return edge;
+  float ripar, rim; float cov = treeCover(hs.z,hs.x+uHmin,ft.x,ripar,rim);
+  if(r.z>(smoothstep(1.4,.4,hs.z)*.55+cov*.2)*(1.-ripar*.4)) return edge;
+  float R = mix(.35,1.05,r.w)*lod;
+  vec2 oc = cc+(r.xy-.5)*2.*max(SC*.45-R*1.3,0.);
+  vec3 q = p-vec3(oc.x,hg+R*.45,oc.y);
+  vec3 rad = R*vec3(1.,.7,1.);
+  float k0 = length(q/rad), k1 = length(q/(rad*rad)); float d = k0*(k0-1.)/k1;
+  d += (n3(q*2.4/R+r.w*30.)-.5)*R*.5+(n3(q*8./R)-.5)*R*.15*(1.-smoothstep(.02,.1,fp));
+  return min(d,edge);
+}
+
 // stones: one chance per 1.4 m cell, 5 to 32 cm across, thicker on talus and the canyon floor, none on the trail tread
 const float PC = 1.4;
-float stones(vec3 p, float hg, float dens, float sz){
+float stones(vec3 p, float hg, float dens, float sz, float fp){
   vec2 c = floor(p.xz/PC);
   vec2 f = p.xz-(c+.5)*PC;
-  float edge = PC*.5-max(abs(f.x),abs(f.y))+.06;
+  float edge = max(PC*.5-max(abs(f.x),abs(f.y))+.06, fp);
   vec4 r = h42(c+vec2(57.,113.));
   if(r.z>dens) return edge;
   float R = mix(.05,.32,r.w*r.w)*sz;
@@ -287,11 +372,11 @@ float map(vec3 p, float t, bool objs, float fpMin){
   float S = hs.y;
   float k = inversesqrt(1.+S*S);          // the steepest slope nearby turns a height gap into a safe distance
   float d0 = (p.y-hs.x)*k;
-  gKind = 0.; gLip = 1.;
-  if(d0>11.){
-    // far from the ground: the highest ground within each radius bounds the distance, so rays skim summits in big steps
-    vec4 b = min(vec4(24.,90.,350.,1200.), p.y-texture(uM,p.xz/(uN*uMpp)));
-    return max(max(min(d0-9.5,40.), max(max(b.x,b.y),max(b.z,b.w))-9.5), p.y-uTop-12.);
+  gKind = 0.; gLip = 1.; gTrunk = 0.;
+  if(d0>hs.w+1.5){
+    // far from the ground: the highest ground (plus trees) within each radius bounds the distance, so rays skim summits in big steps
+    vec4 b = min(vec4(24.,90.,350.,1200.), p.y-hmax(p.xz));
+    return max(max(min(d0-hs.w, nearW(p.xz)>0. ? 40. : 80.), max(max(b.x,b.y),max(b.z,b.w))), p.y-uTop);
   }
   float fp = max(t*pixA(), fpMin);
   float lod = 1.-smoothstep(500.,1600.,t);
@@ -315,15 +400,24 @@ float map(vec3 p, float t, bool objs, float fpMin){
   float amp = mix(mix(.1,.75,rk),.025,tread);
   if(d<amp*1.1+fp*2.){ float lp; d += rockDetail(p,fp,amp,lp); gLip += lp; }
   else d -= amp*1.1;
-  if(objs && uLay.x>.5){
+  float trunk = 0.;
+  if(objs && uLay.x>.5 && nearW(p.xz)>0.){
     float above = p.y-hg;
-    if(t<420. && above<9.){
-      float kd; float o = objects(p, 1.-smoothstep(200.,400.,t), fp, kd);
-      if(o<d){ d=o; gKind=kd; }
+    if(t<700. && above<9.){
+      float kd; float o = objects(p, 1.-smoothstep(480.,700.,t), fp, kd);
+      if(o<d){ d=o; gKind=kd; trunk=gTrunk; }
+    }
+    if(t<1600. && above<hs.w){
+      float kd; float o = bigTrees(p, 1.-smoothstep(1300.,1600.,t), fp, kd);
+      if(o<d){ d=o; gKind=kd; trunk=gTrunk; }
+    }
+    if(t<160. && above<1.6){
+      float o = shrubs(p, hg, 1.-smoothstep(110.,160.,t), fp);
+      if(o<d){ d=o; gKind=6.; trunk=0.; }
     }
     if(t<55. && above<.45 && tread<.5 && riv<.5){
       float dens = .18+.45*smoothstep(1.5,4.,hs.y)+.25*rk;
-      float o = stones(p, hg, dens, 1.-smoothstep(30.,55.,t));
+      float o = stones(p, hg, dens, 1.-smoothstep(30.,55.,t), fp);
       if(o<d){ d=o; gKind=5.; }
     }
   }
@@ -332,8 +426,9 @@ float map(vec3 p, float t, bool objs, float fpMin){
     float body = length(vec3(q.x, q.y-clamp(q.y,.35,1.25), q.z))-.27;
     float head = length(q-vec3(0.,1.62,0.))-.16;
     float hk = min(body,head);
-    if(hk<d){ d=hk; gKind=4.; }
+    if(hk<d){ d=hk; gKind=4.; trunk=0.; }
   }
+  gTrunk = trunk;
   return d;
 }
 
@@ -407,7 +502,7 @@ vec3 sky(vec3 rd){
 
 vec3 fog(vec3 col, vec3 ro, vec3 rd, float t){
   float ya = (uHmin+ro.y+rd.y*t*.5)/1000.;
-  vec3 beta = vec3(5.8,13.5,33.1)*1e-6*exp(-ya/8.)*2.2 + 1.4e-5*exp(-ya/1.2);
+  vec3 beta = vec3(5.8,13.5,33.1)*1e-6*exp(-ya/8.)*1.3 + 7e-6*exp(-ya/1.2);
   vec3 T = exp(-beta*t);
   vec3 ins = sky(normalize(vec3(rd.x,max(rd.y,.03),rd.z)))*.95 + uSunCol*pow(max(dot(rd,uSun),0.),6.)*.3;
   return col*T + ins*(1.-T);
@@ -499,17 +594,29 @@ void main(){
       float soil = smoothstep(.75,.95,n.y)*(1.-smoothstep(1450.,1520.,E));
       alb *= mix(1., (.85+.3*n3(p*1.7))*(.8+.4*n3(p*11.)), soil*(1.-smoothstep(.05,.3,fp)));
       alb = mix(alb,veg,flatn*smoothstep(.5,.75,g)*.8);
-      float plateau = smoothstep(1880.,1980.,E)*smoothstep(.6,.85,n.y);
-      alb = mix(alb,vec3(.16,.21,.10)*(.8+.4*n2(p.xz*.3)),plateau*smoothstep(.35,.6,n2(p.xz*.06)*.6+n2(p.xz*.4)*.4)*.85);
-      alb = mix(alb,vec3(.15,.19,.09),flatn*smoothstep(.62,.8,n2(p.xz/7.))*smoothstep(250.,420.,t)*.8);
+      float ripar, rim; float cov = treeCover(hraw(p.xz).z,E,ft.x,ripar,rim);
+      vec3 grass = uSeason<.5 ? vec3(.30,.40,.13) : uSeason<1.5 ? vec3(.25,.33,.11) : uSeason<2.5 ? vec3(.44,.39,.16) : vec3(.47,.40,.28);
+      alb = mix(alb,grass*(.8+.4*n2(p.xz*.7))*mix(1.,.75+.5*n3(p*6.),1.-smoothstep(.02,.1,fp)),ripar*smoothstep(.6,.85,n.y)*.9);
+      alb = mix(alb,vec3(.20,.24,.12)*(.8+.4*n2(p.xz*2.3)),smoothstep(1.4,.4,hraw(p.xz).z)*smoothstep(.55,.75,n2(p.xz*.35+5.))*.5*(1.-ripar));
+      // where the tree and shrub objects are no longer drawn, the same cover shows as canopy colour
+      float farV = max(smoothstep(450.,700.,t),1.-nearW(p.xz));
+      float m = smoothstep(1.-cov-.08,1.-cov+.08,n2(p.xz/9.)*.6+n2(p.xz/2.7)*.4);
+      vec3 canC = ripar>.5 ? cottonwood() : rim>.5 ? vec3(.10,.15,.07) : vec3(.13,.17,.08);
+      alb = mix(alb,canC*(.75+.5*n2(p.xz*.5)),m*farV*.9);
       alb = mix(alb,vec3(.33,.13,.10)*(.9+.2*n3(p*2.)),1.-smoothstep(3.,3.8,ft.y));
       float pave = 1.-smoothstep(.8,1.2,tr.x);
       alb = mix(alb,vec3(.70,.52,.40)*(.85+.3*n3(p*6.))*mix(1.,.8+.4*n3(p*30.),1.-smoothstep(.01,.05,fp)),pave);
       water = 1.-smoothstep(5.5,7.,ft.x);
-    } else if(kind<1.5 || kind>4.5){
+    } else if(kind<1.5 || (kind>4.5 && kind<5.5)){
       alb = rockSurface(E,p,n,fp,crk)*(kind>4.5?.85:.9);
-    } else if(kind<3.5 && gTrunk>.5){
-      alb = vec3(.25,.19,.14)*(.8+.4*n3(p*vec3(8.,1.,8.)));
+    } else if(gTrunk>.5 && (kind<3.5 || kind>6.5)){
+      alb = (kind>6.5 ? vec3(.42,.24,.14) : vec3(.25,.19,.14))*(.8+.4*n3(p*vec3(8.,1.,8.)));
+    } else if(kind>6.5){
+      alb = vec3(.09,.14,.07)*(.7+.6*n3(p*1.1))*(.8+.4*n3(p*8.)); wrap = .4;
+    } else if(kind>5.5){
+      float oak = step(.5,n3(p*.21+3.));
+      vec3 sc = mix(vec3(.30,.33,.22), uSeason>1.5 && uSeason<2.5 ? vec3(.55,.30,.10) : uSeason>2.5 ? vec3(.36,.28,.20) : vec3(.20,.29,.10), oak);
+      alb = sc*(.7+.6*n3(p*2.))*(.8+.4*n3(p*12.)); wrap = .5;
     } else if(kind<2.5){
       alb = vec3(.12,.16,.08)*(.7+.6*n3(p*1.3))*(.8+.4*n3(p*9.)); wrap = .5;
     } else if(kind<3.5){
@@ -588,6 +695,7 @@ async function start() {
   $('ttl').textContent = meta.name; $('park').textContent = meta.park + ' · rendered with signed distance fields';
   document.querySelector('#load h2').textContent = meta.name;
   $('foot').innerHTML = esc(meta.attribution) + ' Walk lengths are the mapped line, so real distances run a little longer.';
+  const farBlob = fetch('terrain_far.png').then(r => { if (!r.ok) throw new Error('terrain_far.png answered ' + r.status); return r.blob(); });
   const blob = await fetchBytes('terrain.png', (g, l) => {
     lmsg.textContent = `Loading terrain · ${(g/1048576).toFixed(1)}${l ? ' of ' + (l/1048576).toFixed(1) : ''} MB`;
     if (l) lbar.style.width = (100*g/l).toFixed(1) + '%';
@@ -619,26 +727,28 @@ async function start() {
     const i = Math.floor(u), j = Math.floor(v), fu = u-i, fv = v-j, k = j*N+i;
     return (H[k]*(1-fu) + H[k+1]*fu)*(1-fv) + (H[k+N]*(1-fu) + H[k+N+1]*fu)*fv;
   };
-  let hmaxRel = 0; for (let i = 0; i < N*N; i++) if (H[i] > hmaxRel) hmaxRel = H[i];
 
-  // highest ground within 24, 90, 350 and 1200 m of every texel (square max filters, van Herk / Gil-Werman)
-  const MX = new Float32Array(N*N*4), tmp = new Float32Array(N*N), out = new Float32Array(N*N);
-  const gA = new Float32Array(N), hA = new Float32Array(N);
-  const mf = (src, dst, off, stride, r) => {
-    const w = 2*r+1;
-    for (let i = 0; i < N; i++) { const v = src[off+i*stride]; gA[i] = i % w === 0 ? v : Math.max(gA[i-1], v); }
-    for (let i = N-1; i >= 0; i--) { const v = src[off+i*stride]; hA[i] = (i % w === w-1 || i === N-1) ? v : Math.max(hA[i+1], v); }
-    for (let i = 0; i < N; i++) dst[off+i*stride] = Math.max(hA[Math.max(i-r, 0)], gA[Math.min(i+r, N-1)]);
+  // the wide coarse grid, in metres above the same base as the detailed one
+  const F = meta.far, FNn = F.size, fmpp = F.mpp;
+  const fimg = await createImageBitmap(await farBlob, {colorSpaceConversion:'none', premultiplyAlpha:'none'});
+  c2.width = c2.height = FNn; cx.drawImage(fimg, 0, 0);
+  const fpx = cx.getImageData(0, 0, FNn, FNn).data;
+  const HF = new Float32Array(FNn*FNn), HFT = new Float32Array(FNn*FNn*4);
+  for (let i = 0; i < FNn*FNn; i++) HF[i] = (fpx[4*i]*256 + fpx[4*i+1]) / F.hscale + F.hmin - meta.hmin;
+  const hFarAt = (x, z) => {
+    let u = (x-F.origin[0])/fmpp - .5, v = (z-F.origin[1])/fmpp - .5;
+    u = Math.min(Math.max(u, 0), FNn-1.001); v = Math.min(Math.max(v, 0), FNn-1.001);
+    const i = Math.floor(u), j = Math.floor(v), fu = u-i, fv = v-j, k = j*FNn+i;
+    return (HF[k]*(1-fu) + HF[k+1]*fu)*(1-fv) + (HF[k+FNn]*(1-fu) + HF[k+FNn+1]*fu)*fv;
   };
-  for (let y = 0; y < N; y++) mf(SL, tmp, y*N, 1, 13);
-  for (let x = 0; x < N; x++) mf(tmp, out, x, N, 13);
-  for (let i = 0; i < N*N; i++) HT[4*i+1] = out[i]*1.03 + .05;   // a slope bound valid 12 texels (45 m) around each point
-  [24, 90, 350, 1200].forEach((R, c) => {
-    const r = Math.ceil(R/mpp) + 1;
-    for (let y = 0; y < N; y++) mf(H, tmp, y*N, 1, r);
-    for (let x = 0; x < N; x++) mf(tmp, out, x, N, r);
-    for (let i = 0; i < N*N; i++) MX[4*i+c] = out[i] + .6;
-  });
+  const W = N*mpp;
+  const hAny = (x, z) => {
+    const e = Math.min(x, z, W-x, W-z);
+    if (e >= 400) return hAt(x, z);
+    if (e <= 0) return hFarAt(x, z);
+    const w = e/400, ws = w*w*(3-2*w);
+    return hFarAt(x, z)*(1-ws) + hAt(x, z)*ws;
+  };
 
   // ---- trail: densify, heights along it, profile ----
   const P = [], orig = [];
@@ -661,7 +771,7 @@ async function start() {
   const total = S[n-1];
   const gainTo = new Float64Array(n);
   for (let i = 1; i < n; i++) gainTo[i] = gainTo[i-1] + Math.max(0, Yp[i]-Yp[i-1]);
-  const wps = meta.waypoints.map(w => ({name: w.name, s: S[orig[w.i]]}));
+  const wps = meta.waypoints.map(w => ({name: w.name, s: S[orig[w.i]], kind: w.kind}));
   const secs = (meta.sections || []).map(x => ({name: x.name, a: wps.find(w => w.name === x.from)?.s, b: wps.find(w => w.name === x.to)?.s})).filter(x => x.a != null && x.b != null);
 
   // ---- trail distance field: a 2D SDF of the path, like a font glyph ----
@@ -690,7 +800,7 @@ async function start() {
   }
 
   // ---- river and road distance field over the whole grid ----
-  const FN = 768, fres = N*mpp/FN, FB = 40, FD = new Float32Array(FN*FN*2).fill(99);
+  const FN = 768, fres = N*mpp/FN, FB = 260, FD = new Float32Array(FN*FN*2).fill(999);
   const burn = (lines, ch) => { for (const L of lines) for (let i = 0; i < L.length-1; i++) {
     const [ax, az] = L[i], [bx, bz] = L[i+1], dx = bx-ax, dz = bz-az, L2 = dx*dx+dz*dz || 1e-9;
     const i0 = Math.max(0, Math.floor((Math.min(ax,bx)-FB)/fres)), i1 = Math.min(FN-1, Math.ceil((Math.max(ax,bx)+FB)/fres));
@@ -703,6 +813,71 @@ async function start() {
   } };
   burn(meta.rivers, 0); burn(meta.roads, 1);
 
+  // highest ground within 24, 90, 350 and 1200 m of every texel (square max filters, van Herk / Gil-Werman)
+  const MX = new Float32Array(N*N*4), tmp = new Float32Array(N*N), out = new Float32Array(N*N);
+  const gA = new Float32Array(N), hA = new Float32Array(N);
+  const mf = (src, dst, off, stride, r) => {
+    const w = 2*r+1;
+    for (let i = 0; i < N; i++) { const v = src[off+i*stride]; gA[i] = i % w === 0 ? v : Math.max(gA[i-1], v); }
+    for (let i = N-1; i >= 0; i--) { const v = src[off+i*stride]; hA[i] = (i % w === w-1 || i === N-1) ? v : Math.max(hA[i+1], v); }
+    for (let i = 0; i < N; i++) dst[off+i*stride] = Math.max(hA[Math.max(i-r, 0)], gA[Math.min(i+r, N-1)]);
+  };
+  for (let y = 0; y < N; y++) mf(SL, tmp, y*N, 1, 13);
+  for (let x = 0; x < N; x++) mf(tmp, out, x, N, 13);
+  for (let i = 0; i < N*N; i++) HT[4*i+1] = out[i]*1.03 + .05;   // a slope bound valid 12 texels (45 m) around each point
+  // how high things can stand above the elevation data: rock detail and junipers everywhere (9 m),
+  // cottonwood groves near the river and ponderosas on the rims (21 m); widened so a canopy never pokes past its zone
+  const AL = new Float32Array(N*N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = y*N+x, E = H[k] + meta.hmin;
+    const fi = Math.min(FN-1, Math.floor((x+.5)*mpp/fres)), fj = Math.min(FN-1, Math.floor((y+.5)*mpp/fres));
+    AL[k] = ((E < 1385 && FD[2*(fj*FN+fi)] < 260) || E > 1840) ? 21 : 9;
+  }
+  for (let y = 0; y < N; y++) mf(AL, tmp, y*N, 1, 6);
+  for (let x = 0; x < N; x++) mf(tmp, out, x, N, 6);
+  const HA = new Float32Array(N*N);
+  for (let i = 0; i < N*N; i++) { HT[4*i+3] = out[i]; HA[i] = H[i] + out[i]; }
+  [24, 90, 350, 1200].forEach((R, c) => {
+    const r = Math.ceil(R/mpp) + 1;
+    for (let y = 0; y < N; y++) mf(HA, tmp, y*N, 1, r);
+    for (let x = 0; x < N; x++) mf(tmp, out, x, N, r);
+    for (let i = 0; i < N*N; i++) MX[4*i+c] = out[i] + .6;
+  });
+
+  // the coarse grid gets the same fields; where it overlaps the detailed grid it takes the detailed heights' maximum
+  const mfN = (src, dst, len, off, stride, r, g, h) => {
+    const w = 2*r+1;
+    for (let i = 0; i < len; i++) { const v = src[off+i*stride]; g[i] = i % w === 0 ? v : Math.max(g[i-1], v); }
+    for (let i = len-1; i >= 0; i--) { const v = src[off+i*stride]; h[i] = (i % w === w-1 || i === len-1) ? v : Math.max(h[i+1], v); }
+    for (let i = 0; i < len; i++) dst[off+i*stride] = Math.max(h[Math.max(i-r, 0)], g[Math.min(i+r, len-1)]);
+  };
+  const fg = new Float32Array(FNn), fh = new Float32Array(FNn), ftmp = new Float32Array(FNn*FNn), fout = new Float32Array(FNn*FNn);
+  const dil = (src, r) => { for (let y = 0; y < FNn; y++) mfN(src, ftmp, FNn, y*FNn, 1, r, fg, fh); for (let x = 0; x < FNn; x++) mfN(ftmp, fout, FNn, x, FNn, r, fg, fh); return fout; };
+  const FSL = new Float32Array(FNn*FNn);
+  for (let y = 0; y < FNn-1; y++) for (let x = 0; x < FNn-1; x++) {
+    const k = y*FNn+x, a = HF[k], b = HF[k+1], c = HF[k+FNn], d = HF[k+FNn+1];
+    const sl = Math.hypot(Math.max(Math.abs(b-a), Math.abs(d-c)), Math.max(Math.abs(c-a), Math.abs(d-b))) / fmpp;
+    for (const q of [k, k+1, k+FNn, k+FNn+1]) if (sl > FSL[q]) FSL[q] = sl;
+  }
+  dil(FSL, 3);
+  for (let y = 0; y < FNn; y++) for (let x = 0; x < FNn; x++) {
+    const k = y*FNn+x, xm = Math.max(x-1,0), xp = Math.min(x+1,FNn-1), ym = Math.max(y-1,0), yp = Math.min(y+1,FNn-1);
+    HFT[4*k] = HF[k]; HFT[4*k+1] = fout[k]*1.03 + .05; HFT[4*k+3] = 5;
+    HFT[4*k+2] = Math.hypot((HF[y*FNn+xp]-HF[y*FNn+xm])/((xp-xm)*fmpp), (HF[yp*FNn+x]-HF[ym*FNn+x])/((yp-ym)*fmpp));
+  }
+  const FBASE = new Float32Array(FNn*FNn);
+  for (let i = 0; i < FNn*FNn; i++) FBASE[i] = HF[i] + 5;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const fi = Math.floor(((x+.5)*mpp - F.origin[0])/fmpp), fj = Math.floor(((y+.5)*mpp - F.origin[1])/fmpp);
+    if (fi >= 0 && fj >= 0 && fi < FNn && fj < FNn) { const q = fj*FNn+fi; if (HA[y*N+x] > FBASE[q]) FBASE[q] = HA[y*N+x]; }
+  }
+  const MXF = new Float32Array(FNn*FNn*4);
+  [24, 90, 350, 1200].forEach((R, c) => { dil(FBASE, Math.ceil(R/fmpp) + 1); for (let i = 0; i < FNn*FNn; i++) MXF[4*i+c] = fout[i] + .6; });
+  let hmaxRel = 0;
+  for (let i = 0; i < N*N; i++) if (HA[i] > hmaxRel) hmaxRel = HA[i];
+  for (let i = 0; i < FNn*FNn; i++) if (FBASE[i] > hmaxRel) hmaxRel = FBASE[i];
+
+
   // ---- GL setup ----
   const linF = !!gl.getExtension('OES_texture_float_linear');
   const mkTex = (unit, w, h, ifmt, fmt, data, filt, wrap) => {
@@ -713,10 +888,12 @@ async function start() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
     return t;
   };
-  mkTex(0, N, N, gl.RGBA32F, gl.RGBA, HT, linF ? gl.LINEAR : gl.NEAREST, gl.MIRRORED_REPEAT);
+  mkTex(0, N, N, gl.RGBA32F, gl.RGBA, HT, linF ? gl.LINEAR : gl.NEAREST, gl.CLAMP_TO_EDGE);
   mkTex(1, TW, TH, gl.RGBA16F, gl.RGBA, TD, gl.LINEAR, gl.CLAMP_TO_EDGE);
   mkTex(2, FN, FN, gl.RG16F, gl.RG, FD, gl.LINEAR, gl.CLAMP_TO_EDGE);
-  mkTex(3, N, N, gl.RGBA16F, gl.RGBA, MX, gl.LINEAR, gl.MIRRORED_REPEAT);
+  mkTex(3, N, N, gl.RGBA16F, gl.RGBA, MX, gl.LINEAR, gl.CLAMP_TO_EDGE);
+  mkTex(4, FNn, FNn, gl.RGBA32F, gl.RGBA, HFT, linF ? gl.LINEAR : gl.NEAREST, gl.MIRRORED_REPEAT);
+  mkTex(5, FNn, FNn, gl.RGBA16F, gl.RGBA, MXF, gl.LINEAR, gl.MIRRORED_REPEAT);
 
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -727,8 +904,9 @@ async function start() {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
   gl.bindVertexArray(gl.createVertexArray());
-  const U = {}; for (const nm of ['uH','uT','uF','uM','uRes','uCam','uRot','uFocal','uSun','uSunCol','uN','uMpp','uTop','uHmin','uProg','uSeason','uTB','uHiker','uLay']) U[nm] = gl.getUniformLocation(prog, nm);
-  gl.uniform1i(U.uH, 0); gl.uniform1i(U.uT, 1); gl.uniform1i(U.uF, 2); gl.uniform1i(U.uM, 3);
+  const U = {}; for (const nm of ['uH','uT','uF','uM','uHF','uMF','uFar','uFN','uRes','uCam','uRot','uFocal','uSun','uSunCol','uN','uMpp','uTop','uHmin','uProg','uSeason','uTB','uHiker','uLay']) U[nm] = gl.getUniformLocation(prog, nm);
+  gl.uniform1i(U.uH, 0); gl.uniform1i(U.uT, 1); gl.uniform1i(U.uF, 2); gl.uniform1i(U.uM, 3); gl.uniform1i(U.uHF, 4); gl.uniform1i(U.uMF, 5);
+  gl.uniform4f(U.uFar, F.origin[0], F.origin[1], FNn*fmpp, fmpp); gl.uniform1f(U.uFN, FNn);
   gl.uniform1f(U.uN, N); gl.uniform1f(U.uMpp, mpp); gl.uniform1f(U.uTop, hmaxRel); gl.uniform1f(U.uHmin, meta.hmin);
   gl.uniform4f(U.uTB, bx0, bz0, TW*tres, TH*tres);
 
@@ -769,33 +947,51 @@ async function start() {
     return [.09, .17, .38].map(b => Math.exp(-b*m*.6)*f);
   }
 
+  // ---- vistas: the direction with the longest sight line from each viewpoint ----
+  const vistaYaw = s0 => {
+    const p = posAt(s0), eye = p[1]+1.7;
+    let best = 0, bestYaw = 0;
+    for (let a = 0; a < 72; a++) {
+      const yaw = a/72*2*Math.PI, dx = Math.sin(yaw), dz = -Math.cos(yaw);
+      let d = 20, seen = 0, drop = 0;
+      for (; d < 9000; d *= 1.06) { const h = hAny(p[0]+dx*d, p[2]+dz*d); if (h > eye + d*.02) break; seen = d; drop = Math.max(drop, eye-h); }
+      const score = seen + drop*4;
+      if (score > best) { best = score; bestYaw = yaw; }
+    }
+    return bestYaw;
+  };
+  const views = wps.filter(w => w.kind === 'view').map(w => ({s: w.s, yaw: vistaYaw(w.s)}));
+  let pano = 0;
+
   // ---- camera ----
   let cam = [0, 0, 0], rot = new Float32Array(9), focal = 1.6;
   function updateCamera(dt) {
     const hp = posAt(st.s), hy = yawAt(st.s);
     heading = heading == null ? hy : angLerp(heading, hy, 1-Math.exp(-dt*2.5));
     let f;
+    for (const v of views) { const w = 1-Math.min(1, Math.max(0, (Math.abs(st.s-v.s)-15)/30)); if (w > 0) heading = angLerp(heading, v.yaw, w*(1-Math.exp(-dt*2))); }
     if (st.mode === 'hike') {
-      if (st.playing && !drag) { look.yaw *= Math.exp(-dt*.6); look.pitch *= Math.exp(-dt*.6); }
+      if (pano > 0 && !drag) { const d = Math.min(pano, dt*.16); look.yaw += d; pano -= d; if (pano > 0) need = true; }
+      else if (st.playing && !drag) { look.yaw *= Math.exp(-dt*.6); look.pitch *= Math.exp(-dt*.6); }
       const a = posAt(st.s-6), b = posAt(st.s+10), grade = (b[1]-a[1])/16;
       cam = [hp[0], hp[1]+1.7, hp[2]];
-      f = fwd(heading+look.yaw, Math.max(-1.45, Math.min(1.45, Math.atan(grade)*.5-.06+look.pitch)));
+      f = fwd(heading+look.yaw, Math.max(-1.45, Math.min(1.45, Math.atan(grade)*.4-.03+look.pitch)));
       focal = 1.5;
     } else if (st.mode === 'drone') {
       const y = heading+drone.yaw, ce = Math.cos(drone.el);
       const tgt = [hp[0], hp[1]+1, hp[2]];
       cam = [tgt[0]-Math.sin(y)*ce*drone.dist, tgt[1]+Math.sin(drone.el)*drone.dist, tgt[2]+Math.cos(y)*ce*drone.dist];
-      cam[1] = Math.max(cam[1], hAt(cam[0], cam[2])+4);
+      cam[1] = Math.max(cam[1], hAny(cam[0], cam[2])+4);
       f = norm([tgt[0]-cam[0], tgt[1]-cam[1], tgt[2]-cam[2]]);
       focal = 1.75;
     } else {
-      const sp = (12 + Math.max(0, free.y - hAt(free.x, free.z))*.9) * (keys.has('ShiftLeft')||keys.has('ShiftRight') ? 4 : 1) * dt;
+      const sp = (12 + Math.max(0, free.y - hAny(free.x, free.z))*.9) * (keys.has('ShiftLeft')||keys.has('ShiftRight') ? 4 : 1) * dt;
       const fw = fwd(free.yaw, free.pitch), rt = norm(cross(fw, [0,1,0]));
       const mv = (k, v, s) => { if (keys.has(k)) { free.x += v[0]*s; free.y += v[1]*s; free.z += v[2]*s; } };
       mv('KeyW', fw, sp); mv('ArrowUp', fw, sp); mv('KeyS', fw, -sp); mv('ArrowDown', fw, -sp);
       mv('KeyD', rt, sp); mv('ArrowRight', rt, sp); mv('KeyA', rt, -sp); mv('ArrowLeft', rt, -sp);
       mv('KeyE', [0,1,0], sp); mv('KeyQ', [0,1,0], -sp);
-      free.y = Math.max(free.y, hAt(free.x, free.z)+2);
+      free.y = Math.max(free.y, hAny(free.x, free.z)+2);
       cam = [free.x, free.y, free.z]; f = fwd(free.yaw, free.pitch); focal = 1.6;
     }
     const r = norm(cross(f, [0,1,0])), u = cross(r, f);
@@ -846,6 +1042,7 @@ async function start() {
   $('mHike').onclick = () => setMode('hike'); $('mDrone').onclick = () => setMode('drone'); $('mFree').onclick = () => setMode('free');
   const setPlay = on => {
     if (on && st.s >= total-1) st.s = 0;
+    if (on) pano = 0;
     st.playing = on;
     $('pIcon').innerHTML = on ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>';
     $('play').setAttribute('aria-label', on ? 'Pause the hike' : 'Play the hike');
@@ -902,7 +1099,7 @@ async function start() {
     updateHud();
   }
   new ResizeObserver(drawProfile).observe(prof);
-  const setS = s => { st.s = Math.min(Math.max(s, 0), total); if (st.s >= total && st.playing) setPlay(false); wake(); };
+  const setS = s => { st.s = Math.min(Math.max(s, 0), total); if (st.s >= total && st.playing) { setPlay(false); if (st.mode === 'hike') pano = 2*Math.PI; } wake(); };
   let pDrag = false;
   const pAt = e => { const r = prof.getBoundingClientRect(); setS((e.clientX-r.left)/r.width*total); };
   prof.addEventListener('pointerdown', e => { pDrag = true; prof.setPointerCapture(e.pointerId); pAt(e); });

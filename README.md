@@ -19,22 +19,28 @@ Every pixel shoots a ray and steps along it by the distance the field says is sa
 
 | Layer | Source | How it enters the distance field |
 |---|---|---|
-| Terrain | USGS 3DEP elevation, 3.8 m grid (`terrain.png`) | Height gap divided by the steepest slope within 45 m: a bound that is safe to step by |
-| Fast stepping over summits | Built at load time | The highest ground within 24, 90, 350 and 1200 m, so rays above the terrain take big safe steps |
+| Terrain around the trail | USGS 3DEP elevation, 5.8 km at 3.8 m (`terrain.png`) | Height gap divided by the steepest slope within 45 m: a bound that is safe to step by |
+| Distant terrain | The same source, 23 km at 30 m (`terrain_far.png`) | Blends into the detailed grid over its last 400 m, so long views show the real mesas and rims |
+| Fast stepping over summits | Built at load time | The highest ground, plus the tallest thing that can stand on it, within 24, 90, 350 and 1200 m, so rays above the terrain take big safe steps |
 | Undercuts and alcoves | 3D noise on steep faces | Moves cliff faces in and out, which a height map cannot do |
 | Rock relief | Ridged gradient noise, 7 m down to a few cm | Octaves stop at the pixel footprint, so detail matches what each pixel can show |
-| Boulders, junipers, cottonwoods | One hashed object per 8 m cell (about 530,000 cells), drawn within 400 m | Faceted blocks, trees with trunks and clumped canopies; placed by slope, elevation and distance to the river |
+| Tree cover | One rule shared by every layer below | Green floor along the river, wooded slopes and ledges, bare slickrock domes, ponderosa forest on the rims |
+| Boulders, pinyon, juniper, oak, box elder | One hashed object per 8 m cell (about 530,000 cells), drawn within 700 m | Faceted blocks; trees with trunks and clumped canopies |
+| Cottonwood groves and ponderosa pines | One chance per 16 m cell, drawn within 1.6 km | 12–16 m cottonwoods by the river, tall pines on the rims |
+| Shrubs | One chance per 3.2 m cell, drawn within 160 m | Manzanita, oak brush and sage |
 | Stones | One hashed stone per 1.4 m cell: several million across the grid, drawn within 55 m | 5–32 cm faceted stones, thicker on talus |
 | Trail | OpenStreetMap line turned into a 2D distance field (like an SDF font) | Cuts a flat bench into the slope and draws the line |
 | River and road | OpenStreetMap lines, 2D distance fields | Carve the river bed and colour the water and the red-asphalt road |
 
-Shading adds the sandstone layers by elevation (Kayenta red, then Navajo red, salmon and cream), bedding planes, cross-bed laminae, vertical joints, hairline cracks and desert varnish. Lighting uses the sun's true position for the chosen date and time, SDF soft shadows, ambient occlusion and a horizon-based measure of how much sky the canyon walls leave open. A warm fill stands in for light bounced off the sunlit red walls, and Rayleigh and Mie haze give aerial perspective.
+Beyond the distance where the vegetation objects stop, the same tree-cover rule colours the ground, so the forest carries on into the distance.
+
+Shading adds the sandstone layers by elevation (Kayenta red, then Navajo red, salmon and cream), bedding planes, cross-bed laminae, vertical joints, hairline cracks and desert varnish. At Scout Lookout the walker turns toward the longest sight line, and at the summit the view pans a full circle. Lighting uses the sun's true position for the chosen date and time, SDF soft shadows, ambient occlusion and a horizon-based measure of how much sky the canyon walls leave open. A warm fill stands in for light bounced off the sunlit red walls, and Rayleigh and Mie haze give aerial perspective.
 
 The page lowers its render resolution while things move, to hold its frame rate, and renders one full-resolution frame when you stop.
 
 ## Make another hike
 
-`prep_hike.py` fetches the elevation tiles and OpenStreetMap ways and writes `terrain.png` and `hike.json`:
+`prep_hike.py` fetches the elevation tiles and OpenStreetMap ways and writes `terrain.png`, `terrain_far.png` and `hike.json`:
 
 ```sh
 python3 prep_hike.py --name "Angels Landing" --park "Zion National Park" \
@@ -47,9 +53,9 @@ To do another trail:
 
 1. Find the trail's way ids on openstreetmap.org. Use the query tool, or click the trail and read the id in the URL.
 2. List the ids in walking order. Each way is flipped automatically to join the previous one.
-3. For long trails, use `--zoom 14` or a larger `--size`. The grid is centred on the trail.
+3. For long trails, use `--zoom 14` or a larger `--size`. The grid is centred on the trail. `--far-zoom` and `--far-size` set the wide grid (default 12 and 768, about 23 km).
 
-The page reads everything from `hike.json`, so it needs no changes. The rock colours follow Zion's layers by absolute elevation; another park needs its own palette in `rockCol()` in `index.html`.
+The page reads everything from `hike.json`, so it needs no changes. The rock colours and the tree-cover rule follow Zion's elevations; another park needs its own palette in `rockCol()` and cover in `treeCover()` in `index.html`.
 
 Requirements: Python 3 with numpy and Pillow.
 

@@ -9,7 +9,9 @@ Build the data for an SDF hike scene from public sources.
 Outputs (in --out):
   terrain.png  RGB, 8 bits a channel, no alpha
                R,G = (height - hmin) * 50  as a 16-bit number (2 cm steps)
-               B   = local max slope (rise/run) within 12 texels, * 16, clamped
+               B   = local max slope (rise/run) within 12 texels, * 16, clamped (the page now derives its own)
+  terrain_far.png  the same encoding (R,G) for a wide, coarse grid on the same centre,
+               at (height - far.hmin) * far.hscale
   hike.json    grid size, metres per texel, hmin, trail / river / road polylines
                in local metres (x east, z south, origin at the grid's top-left),
                waypoints, attribution
@@ -102,6 +104,8 @@ def main():
     ap.add_argument("--zoom", type=int, default=15)
     ap.add_argument("--size", type=int, default=1536, help="grid size in texels (square)")
     ap.add_argument("--out", default=".")
+    ap.add_argument("--far-zoom", type=int, default=12, help="zoom of the wide, coarse grid for distant views")
+    ap.add_argument("--far-size", type=int, default=768)
     ap.add_argument("--start-label", default="Start")
     ap.add_argument("--section", action="append", default=[],
                     help='a named stretch between two waypoint names, "From:To:Name"; repeatable')
@@ -150,6 +154,25 @@ def main():
     rgb = np.stack([(v >> 8) & 255, v & 255, np.clip(np.ceil(g * 16), 0, 255).astype(np.uint32)], -1).astype(np.uint8)
     Image.fromarray(rgb, "RGB").save(os.path.join(a.out, "terrain.png"), optimize=True)
 
+    # 2b. a wide, coarse grid around it for the distant views, on the same centre
+    fz = a.far_zoom
+    k = 2 ** (z - fz)
+    fcx, fcy = merc(clat, clon, fz)
+    fx0, fy0 = int(round(fcx - a.far_size / 2)), int(round(fcy - a.far_size / 2))
+    ftx0, fty0, ftx1, fty1 = fx0 // 256, fy0 // 256, (fx0 + a.far_size - 1) // 256, (fy0 + a.far_size - 1) // 256
+    fm = np.zeros(((fty1 - fty0 + 1) * 256, (ftx1 - ftx0 + 1) * 256))
+    for ty in range(fty0, fty1 + 1):
+        for tx in range(ftx0, ftx1 + 1):
+            fm[(ty - fty0) * 256:(ty - fty0 + 1) * 256, (tx - ftx0) * 256:(tx - ftx0 + 1) * 256] = fetch_tile(fz, tx, ty, cache)
+    fh = fm[fy0 - fty0 * 256:fy0 - fty0 * 256 + a.far_size, fx0 - ftx0 * 256:fx0 - ftx0 * 256 + a.far_size]
+    fhmin = math.floor(fh.min())
+    fscale = 20  # 5 cm steps: 3.2 km of relief fits in 16 bits
+    fv = np.clip(np.round((fh - fhmin) * fscale), 0, 65535).astype(np.uint32)
+    frgb = np.stack([(fv >> 8) & 255, fv & 255, np.zeros_like(fv)], -1).astype(np.uint8)
+    Image.fromarray(frgb, "RGB").save(os.path.join(a.out, "terrain_far.png"), optimize=True)
+    far = {"size": a.far_size, "mpp": mpp * k, "hmin": fhmin, "hscale": fscale,
+           "origin": [round((fx0 * k - x0) * mpp, 2), round((fy0 * k - y0) * mpp, 2)]}
+
     def local(lat, lon):
         x, y = merc(lat, lon, z)
         return [round((x - x0) * mpp, 2), round((y - y0) * mpp, 2)]
@@ -188,7 +211,8 @@ def main():
         d = np.hypot(*(T - p).T)
         i = int(d.argmin())
         if d[i] < 60:
-            wps.append({"i": i, "name": t["name"], **({"ele": float(t["ele"])} if "ele" in t else {})})
+            kind = "view" if t.get("tourism") == "viewpoint" else "peak" if t.get("natural") == "peak" else None
+            wps.append({"i": i, "name": t["name"], **({"ele": float(t["ele"])} if "ele" in t else {}), **({"kind": kind} if kind else {})})
     wps.append({"i": len(trail) - 1, "name": "Finish"})
     wps.sort(key=lambda w: w["i"])
     # drop a generic label when a named one sits within 3 points of it
@@ -202,7 +226,7 @@ def main():
 
     meta = {
         "name": a.name, "park": a.park,
-        "size": a.size, "mpp": mpp, "hmin": hmin, "hmax": float(h.max()), "hscale": 50,
+        "size": a.size, "mpp": mpp, "hmin": hmin, "hmax": float(h.max()), "hscale": 50, "far": far,
         "slopeScale": 16, "slopeRadius": R,
         "center": [clat, clon], "zoom": z,
         "trail": trail, "waypoints": out, "rivers": rivers, "roads": roads,
@@ -214,6 +238,7 @@ def main():
     L = sum(math.dist(trail[i], trail[i + 1]) for i in range(len(trail) - 1))
     print(f"{a.name}: {len(trail)} trail points, {L/1000:.2f} km, grid {a.size}² at {mpp:.2f} m "
           f"({a.size*mpp/1000:.2f} km), relief {hmin}–{h.max():.0f} m, {len(rivers)} river and {len(roads)} road ways")
+    print(f"far grid: {a.far_size}² at {far['mpp']:.1f} m ({a.far_size*far['mpp']/1000:.1f} km), relief {fhmin}–{fh.max():.0f} m")
     print("waypoints:", ", ".join(f"{w['name']}@{w['i']}" for w in out))
 
 
