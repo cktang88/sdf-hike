@@ -1,0 +1,79 @@
+{
+  "size": 512,
+  "hmin": 62,
+  "hscale": 50,
+  "hmax": 131.7978414803515,
+  "mpp": 8,
+  "name": "Stonehenge",
+  "park": "Wiltshire \u2022 England",
+  "center": [
+    51.17886,
+    -1.8262
+  ],
+  "trail": [
+    [
+      2095,
+      2001
+    ],
+    [
+      2076,
+      2033
+    ],
+    [
+      2072,
+      2050
+    ],
+    [
+      2064,
+      2067
+    ],
+    [
+      2048,
+      2073
+    ],
+    [
+      2025,
+      2062
+    ]
+  ],
+  "waypoints": [
+    {
+      "i": 0,
+      "name": "The Avenue"
+    },
+    {
+      "i": 1,
+      "name": "Heel Stone"
+    },
+    {
+      "i": 2,
+      "name": "Sarsen circle"
+    },
+    {
+      "i": 3,
+      "name": "Trilithons"
+    },
+    {
+      "i": 4,
+      "name": "South bank"
+    },
+    {
+      "i": 5,
+      "name": "West bank"
+    }
+  ],
+  "rivers": [],
+  "roads": [],
+  "far": {
+    "size": 512,
+    "hmin": 34,
+    "hscale": 50,
+    "hmax": 263.6513241756741,
+    "mpp": 64,
+    "origin": [
+      -14336,
+      -14336
+    ]
+  },
+  "attribution": "Terrain Tiles on AWS. Illustrative route and scenery. Not for navigation."
+}

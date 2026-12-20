@@ -56,12 +56,13 @@ def merc(lat, lon, z):
 
 
 cx, cy = merc(*J["center"], J["zoom"])
-X0, Y0 = round(cx - N / 2), round(cy - N / 2)
+X0, Y0 = J.get("pixelOrigin", [round(cx - N / 2), round(cy - N / 2)])
 
 
 def local(lat, lon):
     x, y = merc(lat, lon, J["zoom"])
-    return (x - X0) * MPP, (y - Y0) * MPP
+    scale = MPP / J.get("pixelScale", 1)
+    return (x - X0) * scale, (y - Y0) * scale
 
 
 def bil(g, u, v):

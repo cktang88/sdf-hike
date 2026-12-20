@@ -11,7 +11,7 @@
   "x": 3051.1,
   "z": 3128.9,
   "moved": 0.0,
-  "ground": 1306.1,
+  "ground": 1313.7,
   "src": "https://commons.wikimedia.org/wiki/File:Great_White_Throne_(3679607848).jpg",
   "recordedHeading": null,
   "searched": [
@@ -21,11 +21,11 @@
   "proj": "rect",
   "w": 845,
   "h": 1280,
-  "err": 0.76,
-  "heading": 139.0,
+  "err": 0.74,
+  "heading": 140.5,
   "hfov": 28,
-  "pitch": 28.71,
-  "coverage": 0.85
+  "pitch": 26.89,
+  "coverage": 0.86
  },
  {
   "id": "scout-lookout-north",
@@ -39,7 +39,7 @@
   "x": 3069.8,
   "z": 2707.8,
   "moved": 13.5,
-  "ground": 1766.3,
+  "ground": 1763.8,
   "src": "https://commons.wikimedia.org/wiki/File:From_Scout_Lookout,_Angels_Landing_Trail_(3678795871).jpg",
   "recordedHeading": null,
   "searched": [
@@ -52,7 +52,7 @@
   "err": 0.51,
   "heading": 182.5,
   "hfov": 36,
-  "pitch": -3.5,
+  "pitch": -3.47,
   "coverage": 0.76
  },
  {
@@ -67,7 +67,7 @@
   "x": 3087.6,
   "z": 2730.0,
   "moved": 12.1,
-  "ground": 1763.1,
+  "ground": 1763.9,
   "src": "https://commons.wikimedia.org/wiki/File:Zion_Canyon_from_Angels_Landing_(3678784967).jpg",
   "recordedHeading": null,
   "searched": [
@@ -77,10 +77,10 @@
   "proj": "rect",
   "w": 1280,
   "h": 846,
-  "err": 0.56,
+  "err": 0.62,
   "heading": 202.5,
-  "hfov": 56,
-  "pitch": -8.1,
+  "hfov": 58,
+  "pitch": -8.61,
   "coverage": 1.0
  },
  {
@@ -95,7 +95,7 @@
   "x": 3086.2,
   "z": 2728.2,
   "moved": 38.2,
-  "ground": 1762.1,
+  "ground": 1763.8,
   "src": "https://commons.wikimedia.org/wiki/File:Zion_angels_landing_view.jpg",
   "recordedHeading": null,
   "searched": [
@@ -105,10 +105,10 @@
   "proj": "rect",
   "w": 1249,
   "h": 1280,
-  "err": 0.43,
+  "err": 0.47,
   "heading": 199.5,
   "hfov": 32,
-  "pitch": -5.18,
+  "pitch": -5.29,
   "coverage": 1.0
  },
  {
@@ -123,7 +123,7 @@
   "x": 2970.3,
   "z": 2620.3,
   "moved": 0.4,
-  "ground": 1744.6,
+  "ground": 1729.2,
   "src": "https://commons.wikimedia.org/wiki/File:Angel's_view_3_(16293278916).jpg",
   "recordedHeading": null,
   "searched": [
@@ -133,10 +133,10 @@
   "proj": "rect",
   "w": 960,
   "h": 1280,
-  "err": 0.99,
+  "err": 1.0,
   "heading": 201.5,
   "hfov": 28,
-  "pitch": -4.28,
+  "pitch": -4.21,
   "coverage": 1.0
  },
  {
@@ -151,7 +151,7 @@
   "x": 3093.7,
   "z": 2736.7,
   "moved": 11.0,
-  "ground": 1767.3,
+  "ground": 1764.7,
   "src": "https://commons.wikimedia.org/wiki/File:Angel's_view_5_(15699339653).jpg",
   "recordedHeading": null,
   "searched": [
@@ -161,10 +161,10 @@
   "proj": "rect",
   "w": 1280,
   "h": 960,
-  "err": 0.29,
+  "err": 0.27,
   "heading": 197.5,
   "hfov": 58,
-  "pitch": -12.32,
+  "pitch": -12.34,
   "coverage": 0.94
  },
  {
@@ -179,7 +179,7 @@
   "x": 3086.2,
   "z": 2728.2,
   "moved": 4.6,
-  "ground": 1762.1,
+  "ground": 1763.8,
   "src": "https://commons.wikimedia.org/wiki/File:Observation_Point_from_Angels_Landing_Trail.jpg",
   "recordedHeading": 78.4,
   "searched": [
@@ -189,10 +189,10 @@
   "proj": "rect",
   "w": 1280,
   "h": 713,
-  "err": 0.94,
+  "err": 0.96,
   "heading": 54.5,
   "hfov": 36,
-  "pitch": 3.76,
+  "pitch": 3.68,
   "coverage": 1.0
  },
  {
@@ -208,16 +208,16 @@
   "x": 3093.7,
   "z": 2736.7,
   "moved": 6.9,
-  "ground": 1767.3,
+  "ground": 1764.7,
   "src": "https://commons.wikimedia.org/wiki/File:Angel's_Landing_view_of_Observation_Point.jpg",
   "recordedHeading": 81,
   "searched": null,
   "w": 1280,
   "h": 567,
-  "err": 1.1,
-  "heading": 92.2,
+  "err": 1.26,
+  "heading": 92.0,
   "hfov": 70,
-  "pitch": -3.16,
+  "pitch": -2.67,
   "coverage": 1.0
  }
 ]

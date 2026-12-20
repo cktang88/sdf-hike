@@ -1,0 +1,71 @@
+{
+  "size": 512,
+  "hmin": 6,
+  "hscale": 50,
+  "hmax": 109.20445465360811,
+  "mpp": 8,
+  "name": "Pyramids of Giza",
+  "park": "Giza \u2022 Egypt",
+  "center": [
+    29.97611,
+    31.13083
+  ],
+  "trail": [
+    [
+      1778,
+      2798
+    ],
+    [
+      1973,
+      2608
+    ],
+    [
+      2208,
+      2198
+    ],
+    [
+      2518,
+      1858
+    ],
+    [
+      2518,
+      1583
+    ]
+  ],
+  "waypoints": [
+    {
+      "i": 0,
+      "name": "Western plateau"
+    },
+    {
+      "i": 1,
+      "name": "Menkaure"
+    },
+    {
+      "i": 2,
+      "name": "Khafre"
+    },
+    {
+      "i": 3,
+      "name": "Queens\u2019 pyramids"
+    },
+    {
+      "i": 4,
+      "name": "Khufu"
+    }
+  ],
+  "rivers": [],
+  "roads": [],
+  "far": {
+    "size": 512,
+    "hmin": -269,
+    "hscale": 50,
+    "hmax": 343.87794411137236,
+    "mpp": 64,
+    "origin": [
+      -14336,
+      -14336
+    ]
+  },
+  "attribution": "Terrain Tiles on AWS. Illustrative route and scenery. Not for navigation."
+}

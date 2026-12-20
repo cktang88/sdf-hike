@@ -1,1360 +1,229 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Angels Landing SDF hike</title>
-<meta name="claude:search" content="A real-time 3D walk up the Angels Landing trail in Zion National Park, drawn by raymarching signed distance fields over real elevation data. Play the hike in first person, follow it from a drone or fly freely, and change the time of day and season. Red sandstone canyon walls, boulders, junipers and cottonwoods, soft shadows and haze, with an elevation profile you can scrub.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fbf4ec,#1a0f0b);--ink:light-dark(#2a160e,#f6e9de);--mut:light-dark(#76584a,#c4a899);--acc:light-dark(#c2410c,#ff8a4c);--line:light-dark(#e3cfc0,#3a2620)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:#120a07;color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
-.card{position:fixed;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;box-shadow:0 6px 30px #0004}
-#hud{top:12px;left:12px;padding:14px 16px 12px;width:min(360px,calc(100% - 24px))}
-h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
-.sub{margin:4px 0 10px;color:var(--mut);font-size:14px}
-dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin:0}
-dt{font-size:13px;color:var(--mut)}
-dd{margin:0;font-weight:800;font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#sec{margin:10px 0 0;font-weight:600;color:var(--acc);font-size:15px}
-#panel{top:12px;right:12px;width:270px;padding:12px 14px;display:grid;gap:10px}
-#panel[hidden]{display:none}
-#gear{position:fixed;top:12px;right:12px;display:none}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--line);border-radius:10px;padding:3px;gap:3px}
-button,select{font:inherit;color:inherit}
-.seg button{min-height:40px;border:0;border-radius:8px;background:transparent;font-weight:600;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--bg);color:var(--acc);box-shadow:0 1px 4px #0002}
-label.row{display:grid;gap:4px;font-size:14px;color:var(--mut)}
-label.row span{display:flex;justify-content:space-between}
-label.row output{color:var(--ink);font-weight:600}
-select{font-size:16px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px}
-input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
-fieldset{border:0;padding:0;margin:0;display:grid;gap:2px}
-legend{font-size:14px;color:var(--mut);padding:0;margin-bottom:2px}
-.chk{display:flex;gap:8px;align-items:center;min-height:32px;font-size:15px;cursor:pointer}
-.chk input{width:18px;height:18px;accent-color:var(--acc)}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-#bar{left:12px;right:12px;bottom:12px;padding:10px 14px 8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
-#play{width:48px;height:48px;border-radius:50%;border:0;background:var(--acc);color:#fff;cursor:pointer;display:grid;place-items:center}
-#play svg{width:20px;height:20px;fill:currentColor}
-#prof{height:104px;position:relative;touch-action:none;cursor:pointer}
-#prof svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#prof text{font:13px Archivo,system-ui,sans-serif;fill:var(--ink)}
-#prof .m{fill:var(--mut)}
-#meta{grid-column:1/-1;margin:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-size:13px;color:var(--mut);line-height:1.35}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:#1a0f0b;color:#f6e9de;z-index:5;text-align:center;padding:24px}
-#load h2{font-size:clamp(30px,6vw,48px);margin:0 0 8px;line-height:1.05}
-#load p{margin:0;color:#c4a899}
-#load .bar{width:min(320px,70vw);height:6px;background:#3a2620;border-radius:3px;margin:16px auto 0;overflow:hidden}
-#load .bar i{display:block;height:100%;width:0;background:#ff8a4c}
-#pins{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-#pins .pin{pointer-events:auto;cursor:pointer}
-#pins .pin text{font:700 12px Archivo,system-ui,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-#thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#thumbs button{position:relative;padding:0;border:0;border-radius:8px;overflow:hidden;aspect-ratio:4/3;cursor:pointer;background:var(--line)}
-#thumbs img{width:100%;height:100%;object-fit:cover;display:block}
-#thumbs b{position:absolute;left:4px;top:4px;min-width:20px;height:20px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;display:grid;place-items:center}
-#cmp{position:fixed;inset:0;pointer-events:none}
-#cmp[hidden]{display:none}
-#cBox{position:absolute;overflow:hidden;pointer-events:none;box-shadow:0 0 0 100vmax #000c}
-#cBox img{position:absolute;inset:0;width:100%;height:100%;display:block}
-#cSplit{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;pointer-events:auto;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
-#cSplit::before{content:"";position:absolute;top:0;bottom:0;left:21px;width:2px;background:#fff;box-shadow:0 0 6px #0008}
-#cSplit i{position:relative;width:36px;height:36px;border-radius:50%;background:#fff;color:#2a160e;display:grid;place-items:center;font:700 15px Archivo,system-ui,sans-serif;font-style:normal;box-shadow:0 2px 10px #0006}
-#cCard{left:12px;right:12px;bottom:12px;padding:12px 14px;pointer-events:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;max-width:860px;margin:0 auto}
-#cCard h2{margin:0;font-size:19px;line-height:1.2}
-#cCard p{margin:0;font-size:14px;color:var(--mut)}
-#cCard a{color:var(--acc)}
-#cCard .nums{font-variant-numeric:tabular-nums;color:var(--ink)}
-#cCard .btns{display:flex;gap:6px;grid-row:1/3;grid-column:2}
-#cCard .btns button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700}
-#cCard label{grid-column:1/-1;display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
-body.cmp #hud,body.cmp #bar,body.cmp #panel,body.cmp #gear,body.cmp #pins{display:none}
-@media(max-width:1000px){
-  #panel{top:68px}
-  #gear{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer}
-  #gear svg{width:22px;height:22px;fill:currentColor}
-}
-@media(max-width:760px){
-  #panel{top:auto;bottom:172px;right:12px;left:12px;width:auto}
-  #hud{width:calc(100% - 80px);padding:10px 12px}
-  .sub{display:none}
-  dd{font-size:16px}
-  #help{display:none}
-  #cCard{grid-template-columns:minmax(0,1fr)}
-  #cCard .btns{grid-row:auto;grid-column:1}
-}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
-</head>
-<body>
-<canvas id="v" aria-label="3D view of the hike"></canvas>
-<svg id="pins" aria-hidden="true"></svg>
-<div id="load"><div><h2>Angels Landing</h2><p id="lmsg">Loading terrain</p><div class="bar"><i id="lbar"></i></div></div></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>SDF Hike</title>
+    <meta
+      name="description"
+      content="Explore Zion, Giza, the Maasai Mara and Stonehenge in an interactive landscape rendered with signed distance fields and Gaussian splats."
+    />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+      <symbol id="mountains" viewBox="0 0 32 24">
+        <path d="M1 21 12 3l11 18H1Zm16-10 4-6 10 16h-8M7 12l4 1 2-3 5 3" />
+      </symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="lens" viewBox="0 0 24 24">
+        <path d="M3 6.5h4L9 4h6l2 2.5h4q1 0 1 1v11q0 1-1 1H3q-1 0-1-1v-11q0-1 1-1Z" />
+        <circle cx="12" cy="13" r="4" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+    </svg>
+    <canvas id="v" aria-label="3D landscape. Drag to look around."></canvas>
+    <svg id="pins" aria-hidden="true"></svg>
+    <div id="load">
+      <div>
+        <svg><use href="#mountains" /></svg>
+        <h2>SDF Hike</h2>
+        <p id="lmsg">Loading terrain</p>
+        <div class="bar"><i id="lbar"></i></div>
+      </div>
+    </div>
+    <header id="hud">
+      <button id="location" aria-expanded="false" aria-controls="destinations" title="Change destination">
+        <span class="eyebrow"
+          ><svg><use href="#mountains" /></svg><span id="park"></span
+        ></span>
+        <span class="title"
+          ><h1 id="ttl"></h1>
+          <svg><use href="#down" /></svg
+        ></span>
+      </button>
+    </header>
+    <nav id="actions">
+      <button
+        id="gallery"
+        class="glass"
+        hidden
+        aria-expanded="false"
+        aria-controls="phSet"
+        aria-label="Photos"
+      >
+        <svg><use href="#lens" /></svg><span>Photos</span>
+      </button>
+      <button id="gear" class="glass" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10" />
+          <circle cx="9" cy="6" r="2" />
+          <circle cx="15" cy="12" r="2" />
+          <circle cx="9" cy="18" r="2" />
+        </svg>
+      </button>
+      <button id="full" class="glass" aria-label="Toggle full screen">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
+      </button>
+    </nav>
+    <div id="compass" aria-hidden="true">
+      <span>N</span
+      ><svg viewBox="0 0 60 60">
+        <circle cx="30" cy="30" r="26" stroke-dasharray="1 4.105" stroke-width="3" />
+        <path fill="currentColor" stroke="none" d="m30 30-5 2 5 16 5-16z" />
+        <path fill="#ffae54" stroke="none" d="M30 12 25 32l5-2 5 2z" />
+      </svg>
+    </div>
+    <aside class="panel" id="destinations" hidden>
+      <h2>Destinations</h2>
+      <div id="places"></div>
+      <h2>Viewpoints</h2>
+      <div id="views"></div>
+      <a id="earth" target="_blank" rel="noopener" hidden>Open reference in Google Earth ↗</a>
+    </aside>
+    <aside class="panel" id="phSet" hidden>
+      <h2>Field photos</h2>
+      <p>Compare a photograph with the view from its fitted camera.</p>
+      <div id="thumbs"></div>
+    </aside>
+    <aside class="panel" id="panel" hidden>
+      <h2>Scene settings</h2>
+      <label class="row"
+        ><span>Time of day <output id="oTime"></output></span
+        ><input id="tTime" type="range" min="5.5" max="20" step="0.05" value="9.5"
+      /></label>
+      <label class="row"
+        >Date<select id="tSeason">
+          <option value="mar">March 20</option>
+          <option value="jun">June 21</option>
+          <option value="sep">October 20</option>
+          <option value="dec">December 21</option>
+        </select></label
+      >
+      <label class="row"
+        >Playback speed<select id="tSpeed">
+          <option value="1">Real pace, 1.2 m/s</option>
+          <option value="10">10× faster</option>
+          <option value="30">30× faster</option>
+          <option value="90">90× faster</option>
+        </select></label
+      >
+      <fieldset>
+        <legend>Layers</legend>
+        <label><input type="checkbox" id="lObj" checked />Vegetation and rocks</label>
+        <label><input type="checkbox" id="lOvh" checked />Cliff ledges</label>
+        <label><input type="checkbox" id="lLine" />Route line</label>
+        <label id="lPinRow" hidden><input type="checkbox" id="lPin" />Photo spots and view cones</label>
+      </fieldset>
+      <label class="row"
+        ><span>Quality <output id="oFps"></output></span
+        ><select id="tQual">
+          <option value="auto" selected>Adaptive</option>
+          <option value="fast">Fast</option>
+          <option value="sharp">Sharp</option>
+        </select></label
+      >
+      <p id="help">
+        Drag to look. Space plays the route. Keys 1–4 change views. In Free, use WASD and Q/E to fly. Hold
+        Shift to speed up.
+      </p>
+      <p id="foot"></p>
+    </aside>
 
-<header id="hud" class="card">
-  <h1 id="ttl">Angels Landing</h1>
-  <p class="sub" id="park">Zion National Park · rendered with signed distance fields</p>
-  <dl>
-    <div><dt>Walked</dt><dd id="sDist">0.00 km</dd></div>
-    <div><dt>Elevation</dt><dd id="sEle">–</dd></div>
-    <div><dt>Climbed</dt><dd id="sGain">0 m</dd></div>
-    <div><dt>Grade</dt><dd id="sGrade">0%</dd></div>
-  </dl>
-  <p id="sec">The Grotto</p>
-</header>
+    <footer id="bar">
+      <div class="controls">
+        <button id="play" aria-label="Play the hike">
+          <svg viewBox="0 0 24 24" id="pIcon"><path d="M7 4v16l13-8z" /></svg>
+        </button>
+        <div id="readout">
+          <b><span id="sDist">0.00</span> <span id="sTotal"></span></b><span id="sec"></span>
+        </div>
+      </div>
+      <div class="seg glass" role="group" aria-label="View">
+        <button id="mVista" title="Scenic viewpoint (4)">
+          <svg viewBox="0 0 32 24"><use href="#mountains" /></svg>Vista
+        </button>
+        <button id="mHike" title="First person (1)">
+          <svg viewBox="0 0 24 24">
+            <circle cx="13" cy="4" r="1.8" />
+            <path d="m6 13 2-5 4-1 3 5 4 1M12 7l-2 7 4 2 1 5m-5-7-2 5-3 2" /></svg
+          >Hike
+        </button>
+        <button id="mDrone" title="Follow from above (2)">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 7h16l-4 5H8L4 7ZM5 7V4m14 3V4M2 4h6m8 0h6M9 12l-4 7m10-7 4 7" />
+            <circle cx="12" cy="16" r="2" /></svg
+          >Drone
+        </button>
+        <button id="mFree" title="Free flight (3)">
+          <svg viewBox="0 0 24 24"><path d="m21 3-7 18-3-8-8-3 18-7ZM11 13 21 3" /></svg>Free
+        </button>
+      </div>
+      <dl>
+        <div>
+          <dt>Elevation</dt>
+          <dd id="sEle"></dd>
+        </div>
+        <div>
+          <dt>Ascent</dt>
+          <dd id="sGain"></dd>
+        </div>
+        <div>
+          <dt>Grade</dt>
+          <dd id="sGrade"></dd>
+        </div>
+      </dl>
+      <div
+        id="prof"
+        role="slider"
+        aria-label="Position on the route"
+        tabindex="0"
+        aria-valuemin="0"
+        aria-valuenow="0"
+      >
+        <svg id="psvg"></svg>
+      </div>
+    </footer>
+    <section id="cmp" hidden aria-label="Photo comparison">
+      <div id="cBox"><img id="cImg" alt="" /></div>
+      <div id="cSplit" role="presentation"><i aria-hidden="true">⇔</i></div>
+      <div id="cCard" class="card">
+        <div>
+          <h2 id="cTtl"></h2>
+          <p id="cBy"></p>
+        </div>
+        <div class="btns">
+          <button id="explore" aria-pressed="false">3D photo</button
+          ><button id="cPrev" aria-label="Previous photo">‹</button
+          ><button id="cNext" aria-label="Next photo">›</button
+          ><button id="cClose" aria-label="Close the comparison">✕</button>
+        </div>
+        <p id="cCam" class="nums"></p>
+        <label id="slideRow"
+          >Left<input
+            id="slide"
+            aria-label="Move 3D photo camera sideways"
+            type="range"
+            min="-2"
+            max="2"
+            value="0"
+            step=".01"
+          />Right</label
+        >
+        <label id="mixRow"
+          >Photo<input
+            id="cMix"
+            type="range"
+            min="0"
+            max="100"
+            value="50"
+            aria-label="Divider between photo and render"
+          />Render</label
+        >
+      </div>
+    </section>
 
-<button id="gear" class="card" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
-
-<aside id="panel" class="card">
-  <div class="seg" role="group" aria-label="View">
-    <button id="mHike" aria-pressed="true">Hike</button><button id="mDrone" aria-pressed="false">Drone</button><button id="mFree" aria-pressed="false">Free</button>
-  </div>
-  <label class="row"><span>Time of day <output id="oTime">9:30 am</output></span><input id="tTime" type="range" min="5.5" max="20" step="0.05" value="9.5"></label>
-  <label class="row"><span>Season</span><select id="tSeason">
-    <option value="mar">Spring · March 20</option><option value="jun">Summer · June 21</option><option value="sep">Autumn · October 20</option><option value="dec">Winter · December 21</option>
-  </select></label>
-  <label class="row"><span>Walking speed</span><select id="tSpeed">
-    <option value="1">Real pace, 1.2 m/s</option><option value="10">10× faster</option><option value="30" selected>30× faster</option><option value="90">90× faster</option>
-  </select></label>
-  <fieldset><legend>Layers</legend>
-    <label class="chk"><input type="checkbox" id="lObj" checked>Boulders and trees</label>
-    <label class="chk"><input type="checkbox" id="lOvh" checked>Undercut cliff faces</label>
-    <label class="chk"><input type="checkbox" id="lLine" checked>Trail line</label>
-    <label class="chk" id="lPinRow" hidden><input type="checkbox" id="lPin" checked>Photo spots and view cones</label>
-  </fieldset>
-  <fieldset id="phSet" hidden><legend>Real photos · open one to stand where it was taken</legend><div id="thumbs"></div></fieldset>
-  <label class="row"><span>Quality <output id="oFps"></output></span><select id="tQual">
-    <option value="auto" selected>Auto (adapts to your GPU)</option><option value="fast">Fast</option><option value="sharp">Sharp</option>
-  </select></label>
-</aside>
-
-
-<footer id="bar" class="card">
-  <button id="play" aria-label="Play the hike"><svg viewBox="0 0 24 24" id="pIcon"><path d="M7 4v16l13-8z"/></svg></button>
-  <div id="prof" role="slider" aria-label="Position on the trail" tabindex="0" aria-valuemin="0" aria-valuenow="0"><svg id="psvg"></svg></div>
-  <p id="meta"><span id="help">Drag to look · Space plays · 1 2 3 switch views · WASD and Q/E fly in Free view</span><span id="foot"></span></p>
-</footer>
-
-<section id="cmp" hidden aria-label="Photo comparison">
-  <div id="cBox"><img id="cImg" alt=""></div>
-  <div id="cSplit" role="presentation"><i aria-hidden="true">⇔</i></div>
-  <div id="cCard" class="card">
-    <div><h2 id="cTtl"></h2><p id="cBy"></p></div>
-    <div class="btns"><button id="cPrev" aria-label="Previous photo">‹</button><button id="cNext" aria-label="Next photo">›</button><button id="cClose" aria-label="Close the comparison">✕</button></div>
-    <p id="cCam" class="nums"></p>
-    <label>Photo<input id="cMix" type="range" min="0" max="100" value="50" aria-label="Divider between photo and render">Render</label>
-  </div>
-</section>
-
-<script id="fs" type="x-shader/x-fragment">
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-out vec4 fragColor;
-uniform sampler2D uH;   // RGBA32F: height above uHmin (m), slope bound nearby, local slope, how high things can stand above it
-uniform sampler2D uT;   // RGBA16F: distance to trail (m), trail height minus ground (m), distance along trail (m)
-uniform sampler2D uF;   // RG16F: distance to river, distance to road (m)
-uniform sampler2D uM;   // RGBA16F: highest ground plus allowance within 24, 90, 350 and 1200 m
-uniform sampler2D uHF;  // RGBA32F: the wide coarse grid, same channels as uH
-uniform sampler2D uMF;  // RGBA16F: its highest-ground field
-uniform vec4 uFar;      // coarse grid origin x, z, width (m), metres per texel
-uniform float uFN;      // coarse grid size in texels
-uniform vec2 uRes;
-uniform vec3 uCam;
-uniform mat3 uRot;
-uniform float uFocal;
-uniform vec3 uSun, uSunCol;
-uniform float uN, uMpp, uTop, uHmin, uProg, uSeason;
-uniform vec4 uTB;
-uniform vec4 uHiker;
-uniform vec3 uLay;      // objects, undercuts, trail line
-uniform float uClear;
-uniform vec2 uShift;    // moves the optical centre, so a photo placed above the caption still lines up   // no trees or boulders within this many metres of the camera (photo matching)
-
-float gKind;            // what the last map() call hit: 0 ground, 1 boulder, 2 juniper, 3 cottonwood, 4 hiker, 5 stone
-float gLip;             // how steep the added detail can be: the marcher divides its steps by this
-float gTrunk;           // 1 when the last hit on a tree was its trunk
-
-// ---------- data lookups ----------
-// two grids: the detailed one around the trail (uH) and a wide coarse one for the distant views (uHF)
-#ifndef HWLIN
-vec4 tx(sampler2D s, vec2 i, float n){ float n2=2.*n; vec2 m=mod(i,n2); m=mix(m,n2-1.-m,step(n,m)); return texelFetch(s,ivec2(m),0); }
-vec4 bil(sampler2D s, vec2 uv, float n){ vec2 t=uv*n-.5; vec2 i=floor(t), f=t-i;
-  return mix(mix(tx(s,i,n),tx(s,i+vec2(1,0),n),f.x), mix(tx(s,i+vec2(0,1),n),tx(s,i+vec2(1,1),n),f.x), f.y); }
-#define SAMP(s,uv,n) bil(s,uv,n)
-#else
-#define SAMP(s,uv,n) texture(s,uv)
-#endif
-float nearW(vec2 xz){ float W=uN*uMpp; vec2 e=min(xz,W-xz); return smoothstep(0.,400.,min(e.x,e.y)); }
-vec4 hraw(vec2 xz){
-  float w = nearW(xz);
-  if(w>=1.) return SAMP(uH, xz/(uN*uMpp), uN);
-  vec4 f = SAMP(uHF, (xz-uFar.xy)/uFar.z, uFN);
-  if(w<=0.) return f;
-  vec4 n = SAMP(uH, xz/(uN*uMpp), uN);
-  vec4 r = mix(f,n,w);
-  r.y = max(n.y,f.y)+abs(n.x-f.x)*.004;
-  r.w = max(n.w,f.w);
-  return r;
-}
-vec4 hmax(vec2 xz){
-  vec4 f = texture(uMF,(xz-uFar.xy)/uFar.z);
-  float W = uN*uMpp;
-  if(xz.x<0.||xz.y<0.||xz.x>W||xz.y>W) return f;
-  return max(f, texture(uM, xz/W));
-}
-vec4 trl(vec2 xz){ vec2 uv=(xz-uTB.xy)/uTB.zw; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return vec4(60.,0.,0.,0.); return texture(uT,uv); }
-vec2 fts(vec2 xz){ vec2 uv=xz/(uN*uMpp); if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return vec2(999.); return texture(uF,uv).rg; }
-float pixA(){ return 2./(uRes.y*uFocal); }
-
-// ---------- noise ----------
-float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-float h13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
-vec4 h42(vec2 p){ vec4 q=fract(vec4(p.xyxy)*vec4(.1031,.1030,.0973,.1099)); q+=dot(q,q.wzxy+33.33); return fract((q.xxyz+q.yzzw)*q.zywx); }
-float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(h12(i),h12(i+vec2(1,0)),f.x), mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),f.x), f.y); }
-float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x), mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x), mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y), f.z); }
-float g3(vec3 i, vec3 f){ return dot(h33(i)*2.-1., f); }
-float gn3(vec3 p){   // gradient noise, about -0.7..0.7
-  vec3 i=floor(p), f=fract(p); vec3 u=f*f*f*(f*(f*6.-15.)+10.);
-  return mix(mix(mix(g3(i,f),g3(i+vec3(1,0,0),f-vec3(1,0,0)),u.x), mix(g3(i+vec3(0,1,0),f-vec3(0,1,0)),g3(i+vec3(1,1,0),f-vec3(1,1,0)),u.x),u.y),
-             mix(mix(g3(i+vec3(0,0,1),f-vec3(0,0,1)),g3(i+vec3(1,0,1),f-vec3(1,0,1)),u.x), mix(g3(i+vec3(0,1,1),f-vec3(0,1,1)),g3(i+vec3(1,1,1),f-vec3(1,1,1)),u.x),u.y),u.z); }
-float fbm2(vec2 p){ float s=0., a=.5; for(int i=0;i<3;i++){ s+=a*n2(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.3; a*=.5; } return s/.875; }
-const mat3 ROT = mat3(.00,.80,.60,-.80,.36,-.48,-.60,-.48,.64);
-
-// sharp-crested rock relief: ridged octaves from 7 m down to a few cm, stopping where an octave gets smaller than ~2 pixels
-float rockDetail(vec3 p, float fp, float amp, out float lip){
-  float s = 0., a = amp, f = 1./7.; lip = 0.;
-  vec3 q = p;
-  for(int i=0;i<9;i++){
-    float fade = smoothstep(1.2*fp, 2.4*fp, .5/f);
-    if(fade<=0.) break;
-    float r = 1.-abs(gn3(q*f))*1.5;
-    s += a*fade*(r*r-.45);
-    lip += a*f*1.6*fade;
-    q = ROT*q+3.1; f *= 2.07; a *= .46;
-  }
-  return s;
-}
-
-// a chunky faceted block (a rounded box cut by an octahedron): boulders and stones
-float sdRock(vec3 q, vec3 rad){
-  vec3 d = abs(q)-rad*.78;
-  float b = length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.)-min(rad.x,min(rad.y,rad.z))*.22;
-  vec3 qq = abs(q)/rad;
-  float o = (qq.x+qq.y+qq.z-1.5)*.577*min(rad.x,min(rad.y,rad.z));
-  return max(b,o);
-}
-
-float smin(float a, float b, float k){ float h = max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
-
-// a tree: a trunk and a canopy of three lumpy clumps, smoothly merged
-float sdTree(vec3 q, float R, float tall, float seed, float fp){
-  float H = R*tall;
-  vec3 qt = q; qt.y -= clamp(q.y,0.,H*.9);
-  float tr = length(qt)-R*.08*(1.2-q.y/max(H,.01)*.5);
-  float c = 1e9;
-  for(int i=0;i<3;i++){
-    vec3 o = (h33(vec3(seed,float(i),3.))-.5)*vec3(1.1,.7,1.1)*R+vec3(0.,H,0.);
-    c = smin(c, length(q-o)-R*(.5+.25*h13(vec3(seed,float(i),7.))), R*.4);
-  }
-  c += (n3(q*1.7/R+seed*13.)-.5)*R*.5+(n3(q*6./R+seed)-.5)*R*.16*(1.-smoothstep(.04,.2,fp));
-  gTrunk = tr<c ? 1. : 0.;
-  return min(tr,c);
-}
-
-// a ponderosa pine: a tall trunk under a narrow, lumpy spire of foliage
-float sdPine(vec3 q, float R, float tall, float seed, float fp){
-  float H = R*tall;
-  vec3 qt = q; qt.y -= clamp(q.y,0.,H); float tr = length(qt)-R*.09;
-  vec3 c = q-vec3(0.,H*.68,0.); vec3 rad = vec3(R,H*.42,R);
-  float k0 = length(c/rad), k1 = length(c/(rad*rad)); float cn = k0*(k0-1.)/k1;
-  cn += (n3(q*1.4/R+seed)-.5)*R*.6+(n3(q*5./R+seed)-.5)*R*.15*(1.-smoothstep(.04,.2,fp));
-  gTrunk = tr<cn ? 1. : 0.;
-  return min(tr,cn);
-}
-
-// tree cover, 0..1: the green canyon floor by the river, wooded slopes and ledges, ponderosa forest on the rims
-float treeCover(float sl, float E, float rivD, out float ripar, out float rim){
-  float floorZ = 1.-smoothstep(1330.,1375.,E);
-  ripar = floorZ*(1.-smoothstep(60.,230.,rivD));
-  float gentle = smoothstep(1.15,.35,sl);
-  rim = smoothstep(1850.,1950.,E)*gentle;
-  float c = gentle*mix(.6,.5,floorZ);
-  c *= 1.-.5*smoothstep(1650.,1760.,E)*(1.-smoothstep(1800.,1880.,E));   // bare slickrock domes
-  return max(max(c,ripar*.9),rim*.9);
-}
-
-// ---------- the distance field ----------
-float groundH(vec2 xz, vec4 hs, vec4 tr, vec2 ft, float lod, float rk){
-  float bench = 1.-smoothstep(1.1,2.6,tr.x);
-  float h = hs.x + tr.y*bench;
-  h -= 1.6*(1.-smoothstep(5.,10.,ft.x));
-  h += lod*(1.-bench)*(fbm2(xz*.07)-.5)*mix(1.6,.6,rk);
-  return h;
-}
-
-// one object per 8 m cell: a boulder on talus, a juniper on ledges, a cottonwood by the river, or nothing
-const float CELL = 8.;
-float objects(vec3 p, float lod, float fp, out float kind){
-  vec2 c = floor(p.xz/CELL);
-  vec2 cc = (c+.5)*CELL;
-  vec2 f = p.xz-cc;
-  float edge = max(CELL*.5-max(abs(f.x),abs(f.y))+.35, fp);   // never thinner than a pixel, so cell walls are never hit
-  kind = 0.;
-  if(lod<.05) return edge;
-  vec4 r = h42(c);
-  vec4 hs = hraw(cc); vec4 tr = trl(cc); vec2 ft = fts(cc);
-  if(tr.x<4.5 || ft.y<7. || ft.x<8.) return edge;
-  float sl = hs.z, E = hs.x+uHmin;
-  float ripar, rim; float cov = treeCover(sl,E,ft.x,ripar,rim);
-  float talus = smoothstep(1.5,4.,hs.y)*smoothstep(1.3,.5,sl);
-  float pTree = cov*.8*(1.-talus*.6);
-  float pRock = (smoothstep(.25,.8,sl)*smoothstep(2.6,1.4,sl)*.5+.1+talus*.5)*(1.-ripar*.8);
-  vec3 rad; float yoff, R;
-  if(r.z<pTree){
-    kind = ripar>.5 ? 3. : 2.;
-    R = kind>2.5 ? mix(1.4,2.3,r.w) : mix(.7,1.7,r.w*r.w);
-    if(kind>2.5 && uSeason>2.5) R *= .8;
-    rad = vec3(R*1.55); yoff = 0.;
-  } else if(r.z<pTree+pRock){
-    kind = 1.; R = mix(.35,2.2,pow(r.w,1.8)); rad = R*vec3(1.25,.75+.3*r.y,.95); yoff = rad.y*.5;
-  } else return edge;
-  rad *= lod; yoff *= lod; R *= lod;
-  float ext = max(rad.x,rad.z)*1.3;
-  vec2 oc = cc + (r.xy-.5)*2.*max(CELL*.45-ext,0.);
-  float hg = groundH(oc, hraw(oc), tr, ft, 1., 1.);
-  vec3 q = p-vec3(oc.x, hg+yoff, oc.y);
-  float a = r.x*6.283; q.xz = mat2(cos(a),sin(a),-sin(a),cos(a))*q.xz;
-  float d;
-  if(kind<1.5){
-    q.xy = mat2(.96,.28,-.28,.96)*q.xy;
-    d = sdRock(q,rad);
-    if(d<R*.3){ float lp; d += rockDetail(q*1.7+r.w*50., fp*1.7, R*.12, lp)/1.7; gLip = max(gLip,1.+lp); }
-  } else {
-    d = sdTree(q, R, kind>2.5 ? 2. : 1.+.5*r.y, r.w*97., fp);
-  }
-  return min(d, edge);
-}
-
-// big trees, one chance per 16 m cell: cottonwood groves by the river, ponderosa pines on the rims
-const float BCELL = 16.;
-float bigTrees(vec3 p, float lod, float fp, out float kind){
-  vec2 c = floor(p.xz/BCELL); vec2 cc = (c+.5)*BCELL; vec2 f = p.xz-cc;
-  float edge = max(BCELL*.5-max(abs(f.x),abs(f.y))+.5, fp);
-  kind = 0.;
-  if(lod<.05) return edge;
-  vec4 r = h42(c+vec2(311.,17.));
-  vec4 hs = hraw(cc); vec4 tr = trl(cc); vec2 ft = fts(cc);
-  if(tr.x<7. || ft.y<9. || ft.x<9.) return edge;
-  float ripar, rim; treeCover(hs.z,hs.x+uHmin,ft.x,ripar,rim);
-  float R, tall;
-  if(r.z<ripar*.75){ kind = 3.; R = mix(3.,4.4,r.w); tall = 2.3; if(uSeason>2.5) R *= .85; }
-  else if(r.z<rim*.6){ kind = 7.; R = mix(2.,3.2,r.w); tall = 3.6; }
-  else return edge;
-  R *= lod;
-  vec2 oc = cc+(r.xy-.5)*2.*max(BCELL*.45-R*1.6,0.);
-  float hg = groundH(oc,hraw(oc),tr,ft,1.,1.);
-  vec3 q = p-vec3(oc.x,hg,oc.y);
-  float a = r.x*6.283; q.xz = mat2(cos(a),sin(a),-sin(a),cos(a))*q.xz;
-  return min(kind>6.5 ? sdPine(q,R,tall,r.w*91.,fp) : sdTree(q,R,tall,r.w*97.,fp), edge);
-}
-
-// shrubs, one chance per 3.2 m cell: manzanita, oak brush and sage, 0.4 to 1.5 m tall
-const float SC = 3.2;
-float shrubs(vec3 p, float hg, float lod, float fp){
-  vec2 c = floor(p.xz/SC); vec2 cc = (c+.5)*SC; vec2 f = p.xz-cc;
-  float edge = max(SC*.5-max(abs(f.x),abs(f.y))+.15, fp);
-  if(lod<.05) return edge;
-  vec4 r = h42(c+vec2(19.,701.));
-  vec4 hs = hraw(cc); vec4 tr = trl(cc); vec2 ft = fts(cc);
-  if(tr.x<2.6 || ft.y<5. || ft.x<6.) return edge;
-  float ripar, rim; float cov = treeCover(hs.z,hs.x+uHmin,ft.x,ripar,rim);
-  if(r.z>(smoothstep(1.4,.4,hs.z)*.55+cov*.2)*(1.-ripar*.4)) return edge;
-  float R = mix(.35,1.05,r.w)*lod;
-  vec2 oc = cc+(r.xy-.5)*2.*max(SC*.45-R*1.3,0.);
-  vec3 q = p-vec3(oc.x,hg+R*.45,oc.y);
-  vec3 rad = R*vec3(1.,.7,1.);
-  float k0 = length(q/rad), k1 = length(q/(rad*rad)); float d = k0*(k0-1.)/k1;
-  d += (n3(q*2.4/R+r.w*30.)-.5)*R*.5+(n3(q*8./R)-.5)*R*.15*(1.-smoothstep(.02,.1,fp));
-  return min(d,edge);
-}
-
-// stones: one chance per 1.4 m cell, 5 to 32 cm across, thicker on talus and the canyon floor, none on the trail tread
-const float PC = 1.4;
-float stones(vec3 p, float hg, float dens, float sz, float fp){
-  vec2 c = floor(p.xz/PC);
-  vec2 f = p.xz-(c+.5)*PC;
-  float edge = max(PC*.5-max(abs(f.x),abs(f.y))+.06, fp);
-  vec4 r = h42(c+vec2(57.,113.));
-  if(r.z>dens) return edge;
-  float R = mix(.05,.32,r.w*r.w)*sz;
-  if(R<.01) return edge;
-  vec3 rad = R*vec3(1.25,.65+.3*r.y,1.);
-  vec2 oc = (c+.5)*PC + (r.xy-.5)*2.*max(PC*.45-R*1.35,0.);
-  vec3 q = p-vec3(oc.x, hg+rad.y*.4, oc.y);
-  float a = r.x*6.283; q.xz = mat2(cos(a),sin(a),-sin(a),cos(a))*q.xz;
-  return min(sdRock(q,rad), edge);
-}
-
-float map(vec3 p, float t, bool objs, float fpMin){
-  vec4 hs = hraw(p.xz);
-  float S = hs.y;
-  float k = inversesqrt(1.+S*S);          // the steepest slope nearby turns a height gap into a safe distance
-  float d0 = (p.y-hs.x)*k;
-  gKind = 0.; gLip = 1.; gTrunk = 0.;
-  if(d0>hs.w+1.5){
-    // far from the ground: the highest ground (plus trees) within each radius bounds the distance, so rays skim summits in big steps
-    vec4 b = min(vec4(24.,90.,350.,1200.), p.y-hmax(p.xz));
-    return max(max(min(d0-hs.w, nearW(p.xz)>0. ? 40. : 80.), max(max(b.x,b.y),max(b.z,b.w))), p.y-uTop);
-  }
-  float fp = max(t*pixA(), fpMin);
-  float lod = 1.-smoothstep(500.,1600.,t);
-  vec4 tr = trl(p.xz); vec2 ft = fts(p.xz);
-  float bench = 1.-smoothstep(1.1,2.6,tr.x);
-  float tread = 1.-smoothstep(.9,1.6,tr.x);
-  float riv = 1.-smoothstep(5.,10.,ft.x);
-  float E = hs.x+uHmin;
-  float rk = max(smoothstep(.25,.8,hs.z), smoothstep(1450.,1520.,E)*.75)*(1.-riv);
-  float hg = groundH(p.xz,hs,tr,ft,lod,rk);
-  float d = (p.y-hg)*k;
-  // undercuts and ledges: 3D noise moves steep faces in and out, which a height map cannot do
-  float steep = smoothstep(1.1,2.6,hs.z)*uLay.y*lod*smoothstep(3.5,12.,tr.x);
-  if(steep>.001){
-    vec3 q = p*vec3(1./42.,1./9.,1./42.);
-    float n = n3(q)*.7+n3(q*2.7+5.)*.3;
-    d += steep*(n-.5)*4.5;
-    gLip += steep*.6;
-  }
-  // rock relief at every scale the pixel can show; soil and the trail tread get a much finer, lower version
-  float amp = mix(mix(.1,.75,rk),.025,tread);
-  if(d<amp*1.1+fp*2.){ float lp; d += rockDetail(p,fp,amp,lp); gLip += lp; }
-  else d -= amp*1.1;
-  float trunk = 0.;
-  if(objs && uLay.x>.5 && nearW(p.xz)>0.){
-    float above = p.y-hg;
-    if(t<700. && above<9.){
-      float kd; float o = max(objects(p, 1.-smoothstep(480.,700.,t), fp, kd), uClear-length(p-uCam));
-      if(o<d){ d=o; gKind=kd; trunk=gTrunk; }
-    }
-    if(t<1600. && above<hs.w){
-      float kd; float o = max(bigTrees(p, 1.-smoothstep(1300.,1600.,t), fp, kd), uClear-length(p-uCam));
-      if(o<d){ d=o; gKind=kd; trunk=gTrunk; }
-    }
-    if(t<160. && above<1.6){
-      float o = max(shrubs(p, hg, 1.-smoothstep(110.,160.,t), fp), uClear-length(p-uCam));
-      if(o<d){ d=o; gKind=6.; trunk=0.; }
-    }
-    if(t<55. && above<.45 && tread<.5 && riv<.5){
-      float dens = .18+.45*smoothstep(1.5,4.,hs.y)+.25*rk;
-      float o = stones(p, hg, dens, 1.-smoothstep(30.,55.,t), fp);
-      if(o<d){ d=o; gKind=5.; }
-    }
-  }
-  if(uHiker.w>.5){
-    vec3 q = p-uHiker.xyz;
-    float body = length(vec3(q.x, q.y-clamp(q.y,.35,1.25), q.z))-.27;
-    float head = length(q-vec3(0.,1.62,0.))-.16;
-    float hk = min(body,head);
-    if(hk<d){ d=hk; gKind=4.; trunk=0.; }
-  }
-  gTrunk = trunk;
-  return d;
-}
-
-float march(vec3 ro, vec3 rd){
-  float top = uTop+14., t = 0.;
-  if(ro.y>top){ if(rd.y>=0.) return -1.; t=(ro.y-top)/(-rd.y); }
-  float pa = pixA();
-  for(int i=0;i<320;i++){
-    vec3 p = ro+rd*t;
-    float d = map(p,t,true,0.);
-    if(abs(d)<max(.002,t*pa*.6)) return t;
-    t += d*.9/gLip;                         // a negative distance steps back out of the rock
-    if(t>40000. || (p.y>top && rd.y>0.)) return -1.;
-  }
-  return t;
-}
-
-vec3 calcN(vec3 p, float t){
-  float fp = t*pixA();
-  float e = max(.003, fp*.5) + smoothstep(900.,2000.,t)*t*.002; vec2 k = vec2(1,-1);
-  vec3 g = k.xyy*map(p+k.xyy*e,t,true,0.)+k.yyx*map(p+k.yyx*e,t,true,0.)+k.yxy*map(p+k.yxy*e,t,true,0.)+k.xxx*map(p+k.xxx*e,t,true,0.);
-  return dot(g,g)>1e-12 ? normalize(g) : vec3(0,1,0);
-}
-
-float shadow(vec3 ro, vec3 rd, float tc){
-  float res = 1., t = .02+tc*.0015, top = uTop+14.;
-  float fpm = max(.3, tc*pixA()*2.);
-  for(int i=0;i<96;i++){
-    vec3 p = ro+rd*t;
-    if(p.y>top) break;
-    float d = map(p,tc,t<30. && tc<300.,fpm);
-    res = min(res,22.*d/t);
-    if(res<.02) return 0.;
-    t += clamp(d*.8/gLip,.03+t*.012,120.);
-    if(t>9000.) break;
-  }
-  return smoothstep(0.,1.,res);
-}
-
-float aoL(vec3 p, vec3 n, float tc){
-  float o = 0., w = 1., s = .5+tc*.003;
-  float fpm = max(.05, tc*pixA());
-  for(int i=1;i<=4;i++){ float h=.25*float(i*i)*s; o+=(h-map(p+n*h,tc,tc<300.,fpm))*w; w*=.55; }
-  return clamp(1.-o*.35/s,0.,1.);
-}
-
-// how much sky the canyon walls leave open, from the horizon in six directions
-float skyVis(vec3 p){
-  float v = 0.;
-  for(int i=0;i<6;i++){
-    float a = float(i)*1.0472+.4; vec2 dir = vec2(cos(a),sin(a));
-    float e = max(max((hraw(p.xz+dir*40.).x-p.y)/40., (hraw(p.xz+dir*160.).x-p.y)/160.), (hraw(p.xz+dir*600.).x-p.y)/600.);
-    e = max(e,0.); v += 1./(1.+e*e);
-  }
-  return v/6.;
-}
-
-vec3 sky(vec3 rd){
-  float sy = uSun.y, h = max(rd.y,0.);
-  vec3 zen = vec3(.16,.33,.68), hor = vec3(.62,.73,.86);
-  vec3 c = mix(hor,zen,pow(h,.5));
-  float dusk = 1.-smoothstep(-.05,.3,sy);
-  float toward = .5+.5*dot(normalize(rd.xz+1e-4),normalize(uSun.xz+1e-4));
-  c = mix(c, c*vec3(.9,.7,.65)+vec3(.45,.17,.04)*pow(1.-h,5.)*toward, dusk*.85);
-  c *= .06+.94*smoothstep(-.2,.08,sy);
-  float mu = max(dot(rd,uSun),0.);
-  c += uSunCol*(pow(mu,8.)*.16+pow(mu,90.)*.5);
-  if(rd.y<0.) c = mix(c,hor*.7*(.06+.94*smoothstep(-.2,.08,sy)),smoothstep(0.,-.3,rd.y));
-  return c;
-}
-
-vec3 fog(vec3 col, vec3 ro, vec3 rd, float t){
-  float ya = (uHmin+ro.y+rd.y*t*.5)/1000.;
-  vec3 beta = vec3(5.8,13.5,33.1)*1e-6*exp(-ya/8.)*1.3 + 7e-6*exp(-ya/1.2);
-  vec3 T = exp(-beta*t);
-  vec3 ins = sky(normalize(vec3(rd.x,max(rd.y,.03),rd.z)))*.95 + uSunCol*pow(max(dot(rd,uSun),0.),6.)*.3;
-  return col*T + ins*(1.-T);
-}
-
-// Zion's layers by elevation: canyon-floor alluvium, red Kayenta ledges, Navajo sandstone from red to salmon to cream
-vec3 rockCol(float E, vec3 p){
-  float e = E+(n2(p.xz*.004)-.5)*70.+(n2(p.xz*.05+3.)-.5)*12.;
-  vec3 c = vec3(.50,.37,.28);
-  c = mix(c,vec3(.42,.19,.13),smoothstep(1325.,1350.,e));
-  c = mix(c,vec3(.64,.30,.17),smoothstep(1450.,1480.,e));
-  c = mix(c,vec3(.77,.46,.29),smoothstep(1560.,1660.,e));
-  c = mix(c,vec3(.78,.64,.49),smoothstep(1700.,1830.,e));
-  return c;
-}
-
-// 2D cell noise: distances to the nearest and second-nearest feature point; its edges are vertical joint planes
-vec2 worley2(vec2 p){
-  vec2 i = floor(p), f = fract(p); vec2 m = vec2(8.);
-  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-    vec2 o = vec2(x,y); vec2 r = o+h42(i+o).xy-f; float d = dot(r,r);
-    if(d<m.x){ m.y=m.x; m.x=d; } else if(d<m.y) m.y=d;
-  }
-  return sqrt(m);
-}
-
-// sandstone surface: grain, bedding planes, cross-bed laminae, joints and cracks, desert varnish
-vec3 rockSurface(float E, vec3 p, vec3 n, float fp, out float crk){
-  vec3 c = rockCol(E,p);
-  float sv = 1.-n.y, steep = smoothstep(.25,.75,sv);
-  float fine = 1.-smoothstep(.04,.25,fp), mid = 1.-smoothstep(.3,2.5,fp);
-  c *= mix(1., .82+.36*n3(p*4.3), fine) * mix(1., .88+.24*n3(p*.9+7.), mid);
-  float warp = n2(p.xz*.02)*2.4+n2(p.xz*.11)*.4;
-  float set = floor(E/5.5+warp);
-  float l1 = fract(E/5.5+warp); l1 = min(l1,1.-l1)*5.5;
-  float bed = 1.-smoothstep(.04,.04+fwidth(l1)*1.5+fp*.6,l1);
-  vec2 dir = vec2(cos(set*2.4),sin(set*2.4));
-  float u = E+dot(p.xz,dir)*.45;
-  float l2 = fract(u/.33); l2 = min(l2,1.-l2)*.33;
-  float lam = 1.-smoothstep(.008,.008+fwidth(l2)*1.5+fp*.3,l2);
-  c *= 1.-.32*bed*steep*mid-.14*lam*steep*(1.-smoothstep(.04,.15,fp));
-  // vertical joints every few metres that die out up and down the wall, and meandering hairline cracks
-  vec2 w = worley2(p.xz/4.5);
-  float e = (w.y-w.x)*4.5;
-  crk = (1.-smoothstep(.02,.02+fwidth(e)*1.5+fp*.6,e))*smoothstep(.3,.65,sv)*(1.-smoothstep(.04,.16,fp))
-        *smoothstep(.42,.58,n3(p*vec3(.09,.025,.09)));
-  float l = abs(gn3(p*vec3(.8,2.,.8)+2.));
-  crk = max(crk, (1.-smoothstep(.012,.012+fwidth(l)*1.5,l))*(1.-smoothstep(.02,.1,fp))*smoothstep(.55,.68,n3(p*.3+4.))*smoothstep(.15,.4,sv)*.8);
-  c *= 1.-.5*crk;
-  float st = n2(vec2((p.x-p.z)*.22,E*.015))*.7+n2(vec2((p.x+p.z)*.9,E*.05))*.3;
-  c = mix(c,vec3(.17,.11,.08),smoothstep(.56,.8,st)*smoothstep(.5,.9,sv)*.7);
-  return c;
-}
-
-vec3 cottonwood(){
-  if(uSeason<.5) return vec3(.30,.40,.12);
-  if(uSeason<1.5) return vec3(.18,.27,.09);
-  if(uSeason<2.5) return vec3(.62,.48,.10);
-  return vec3(.33,.28,.23);
-}
-
-vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-
-void main(){
-  vec2 uv = (2.*gl_FragCoord.xy-uRes)/uRes.y - uShift;
-  vec3 rd = normalize(uRot*vec3(uv,uFocal));
-  vec3 ro = uCam;
-  float t = march(ro,rd);
-  vec3 col;
-  float day = smoothstep(-.12,.25,uSun.y);
-  if(t<0.){
-    col = sky(rd) + uSunCol*30.*smoothstep(.99994,.99998,dot(rd,uSun));
-    t = 1e9;
-  } else {
-    vec3 p = ro+rd*t;
-    map(p,t,true,0.); float kind = gKind;
-    vec3 n = calcN(p,t);
-    float fp = t*pixA();
-    vec4 tr = trl(p.xz); vec2 ft = fts(p.xz);
-    float E = p.y+uHmin;
-    vec3 alb; float water = 0., wrap = 0., crk = 0.;
-    if(kind<.5){
-      alb = rockSurface(E,p,n,fp,crk);
-      float flatn = smoothstep(.68,.9,n.y);
-      float g = n2(p.xz*.09)*.6+n2(p.xz*.6)*.4;
-      vec3 veg = E<1345. ? vec3(.26,.33,.14) : vec3(.33,.33,.19);
-      if(uSeason>2.5) veg = mix(veg,vec3(.45,.38,.28),.6);
-      veg *= mix(1., .7+.6*n3(p*5.), 1.-smoothstep(.03,.2,fp));
-      float soil = smoothstep(.75,.95,n.y)*(1.-smoothstep(1450.,1520.,E));
-      alb *= mix(1., (.85+.3*n3(p*1.7))*(.8+.4*n3(p*11.)), soil*(1.-smoothstep(.05,.3,fp)));
-      alb = mix(alb,veg,flatn*smoothstep(.5,.75,g)*.8);
-      float ripar, rim; float cov = treeCover(hraw(p.xz).z,E,ft.x,ripar,rim);
-      vec3 grass = uSeason<.5 ? vec3(.30,.40,.13) : uSeason<1.5 ? vec3(.25,.33,.11) : uSeason<2.5 ? vec3(.44,.39,.16) : vec3(.47,.40,.28);
-      alb = mix(alb,grass*(.8+.4*n2(p.xz*.7))*mix(1.,.75+.5*n3(p*6.),1.-smoothstep(.02,.1,fp)),ripar*smoothstep(.6,.85,n.y)*.9);
-      alb = mix(alb,vec3(.20,.24,.12)*(.8+.4*n2(p.xz*2.3)),smoothstep(1.4,.4,hraw(p.xz).z)*smoothstep(.55,.75,n2(p.xz*.35+5.))*.5*(1.-ripar));
-      // where the tree and shrub objects are no longer drawn, the same cover shows as canopy colour
-      float farV = max(smoothstep(450.,700.,t),1.-nearW(p.xz));
-      float m = smoothstep(1.-cov-.08,1.-cov+.08,n2(p.xz/9.)*.6+n2(p.xz/2.7)*.4);
-      vec3 canC = ripar>.5 ? cottonwood() : rim>.5 ? vec3(.10,.15,.07) : vec3(.13,.17,.08);
-      alb = mix(alb,canC*(.75+.5*n2(p.xz*.5)),m*farV*.9);
-      alb = mix(alb,vec3(.33,.13,.10)*(.9+.2*n3(p*2.)),1.-smoothstep(3.,3.8,ft.y));
-      float pave = 1.-smoothstep(.8,1.2,tr.x);
-      alb = mix(alb,vec3(.70,.52,.40)*(.85+.3*n3(p*6.))*mix(1.,.8+.4*n3(p*30.),1.-smoothstep(.01,.05,fp)),pave);
-      water = 1.-smoothstep(5.5,7.,ft.x);
-    } else if(kind<1.5 || (kind>4.5 && kind<5.5)){
-      alb = rockSurface(E,p,n,fp,crk)*(kind>4.5?.85:.9);
-    } else if(gTrunk>.5 && (kind<3.5 || kind>6.5)){
-      alb = (kind>6.5 ? vec3(.42,.24,.14) : vec3(.25,.19,.14))*(.8+.4*n3(p*vec3(8.,1.,8.)));
-    } else if(kind>6.5){
-      alb = vec3(.09,.14,.07)*(.7+.6*n3(p*1.1))*(.8+.4*n3(p*8.)); wrap = .4;
-    } else if(kind>5.5){
-      float oak = step(.5,n3(p*.21+3.));
-      vec3 sc = mix(vec3(.30,.33,.22), uSeason>1.5 && uSeason<2.5 ? vec3(.55,.30,.10) : uSeason>2.5 ? vec3(.36,.28,.20) : vec3(.20,.29,.10), oak);
-      alb = sc*(.7+.6*n3(p*2.))*(.8+.4*n3(p*12.)); wrap = .5;
-    } else if(kind<2.5){
-      alb = vec3(.12,.16,.08)*(.7+.6*n3(p*1.3))*(.8+.4*n3(p*9.)); wrap = .5;
-    } else if(kind<3.5){
-      alb = cottonwood()*(.75+.5*n3(p*.9))*(.8+.4*n3(p*6.)); wrap = .5;
-    } else {
-      alb = vec3(.95,.33,.06);
-    }
-    float dif = clamp((dot(n,uSun)+wrap)/(1.+wrap),0.,1.);
-    float sh = (dif>0. && uSun.y>-.02) ? shadow(p+n*max(.02,t*.002),uSun,t) : 0.;
-    float ao = aoL(p,n,t)*(1.-.5*crk);
-    float sv = skyVis(p);
-    vec3 skyC = vec3(.24,.35,.58)*day+vec3(.015,.02,.035);
-    col = alb*uSunCol*dif*sh*2.6;
-    col += alb*skyC*(.3+.7*max(n.y,0.)+.15*n.y)*ao*mix(.3,1.,sv);
-    vec3 lb = normalize(vec3(-uSun.x,.25,-uSun.z));
-    col += alb*vec3(.95,.48,.3)*uSunCol*.6*day*ao*(1.-sv*.45)*(.25+.75*max(dot(n,lb),0.));   // light bounced off the sunlit red walls
-    if(water>0.){
-      vec3 wn = normalize(vec3((n2(p.xz*.8)-.5)*.08,1.,(n2(p.xz*.8+9.)-.5)*.08));
-      float fr = .03+.97*pow(1.-max(dot(-rd,wn),0.),5.);
-      vec3 wc = vec3(.04,.10,.09)*(skyC+uSunCol*sh*.5)+sky(reflect(rd,wn))*fr*mix(.35,1.,sv);
-      wc += uSunCol*sh*pow(max(dot(reflect(rd,wn),uSun),0.),200.)*4.;
-      col = mix(col,wc,water);
-    }
-    col = fog(col,ro,rd,t);
-    if(kind<.5 && uLay.z>.5){
-      float w = .55+t*.0028;
-      float m = (1.-smoothstep(w*.45,w,tr.x))*smoothstep(8.,35.,t);
-      vec3 lc = tr.z<uProg ? vec3(1.,.86,.62) : vec3(1.,.42,.1);
-      col = mix(col,lc*(.35+.9*day),m*.85);
-    }
-  }
-  if(uHiker.w>.5){
-    vec2 w = ro.xz-uHiker.xz; vec2 r2 = rd.xz;
-    float a = dot(r2,r2);
-    if(a>1e-6){
-      float tc = -dot(w,r2)/a;
-      float d = length(w+r2*tc);
-      float y = ro.y+rd.y*tc-uHiker.y;
-      if(tc>0. && tc<t && y>2.2 && y<70.){
-        float g = exp(-d/(.3+tc*.0014))*smoothstep(70.,10.,y)*smoothstep(2.2,5.,y);
-        col += vec3(1.,.45,.12)*g*.7;
-      }
-    }
-  }
-  col = aces(col*.95);
-  col = pow(col,vec3(1./2.2));
-  col *= 1.-.18*dot(uv*.45,uv*.45);
-  col += (h12(gl_FragCoord.xy)-.5)/255.;
-  if(any(isnan(col))) col = vec3(0.);
-  fragColor = vec4(col,1.);
-}
-</script>
-
-<script>
-{
-const $ = id => document.getElementById(id);
-const cv = $('v'), lmsg = $('lmsg'), lbar = $('lbar');
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fail = m => { lmsg.textContent = m; lbar.parentNode.style.display = 'none'; };
-
-const gl = cv.getContext('webgl2', {antialias:false, powerPreference:'high-performance', preserveDrawingBuffer:false});
-if (!gl) fail('This page needs WebGL2, which this browser does not offer.');
-else start().catch(e => { console.error(e); fail('Could not start: ' + e.message); });
-
-async function fetchBytes(url, onp) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(url + ' answered ' + r.status);
-  const len = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = [];
-  let got = 0;
-  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(got, len); }
-  return new Blob(parts);
-}
-
-async function start() {
-  const meta = await (await fetch('hike.json')).json();
-  const photosP = fetch('photos.json').then(r => r.ok ? r.json() : []).catch(() => []);
-  $('ttl').textContent = meta.name; $('park').textContent = meta.park + ' · rendered with signed distance fields';
-  document.querySelector('#load h2').textContent = meta.name;
-  $('foot').innerHTML = esc(meta.attribution) + ' Walk lengths are the mapped line, so real distances run a little longer.';
-  const farBlob = fetch('terrain_far.png').then(r => { if (!r.ok) throw new Error('terrain_far.png answered ' + r.status); return r.blob(); });
-  const blob = await fetchBytes('terrain.png', (g, l) => {
-    lmsg.textContent = `Loading terrain · ${(g/1048576).toFixed(1)}${l ? ' of ' + (l/1048576).toFixed(1) : ''} MB`;
-    if (l) lbar.style.width = (100*g/l).toFixed(1) + '%';
-  });
-  lmsg.textContent = 'Building the distance fields';
-  await new Promise(r => setTimeout(r, 30));
-  const img = await createImageBitmap(blob, {colorSpaceConversion:'none', premultiplyAlpha:'none'});
-  const N = meta.size, mpp = meta.mpp;
-  const c2 = document.createElement('canvas'); c2.width = c2.height = N;
-  const cx = c2.getContext('2d', {willReadFrequently:true}); cx.drawImage(img, 0, 0);
-  const px = cx.getImageData(0, 0, N, N).data;
-  const H = new Float32Array(N*N), HT = new Float32Array(N*N*4);
-  for (let i = 0; i < N*N; i++) { H[i] = (px[4*i]*256 + px[4*i+1]) / meta.hscale; HT[4*i] = H[i]; HT[4*i+1] = px[4*i+2] / meta.slopeScale; }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const xm = Math.max(x-1,0), xp = Math.min(x+1,N-1), ym = Math.max(y-1,0), yp = Math.min(y+1,N-1);
-    const gx = (H[y*N+xp]-H[y*N+xm])/((xp-xm)*mpp), gy = (H[yp*N+x]-H[ym*N+x])/((yp-ym)*mpp);
-    HT[4*(y*N+x)+2] = Math.hypot(gx, gy);
-  }
-  // the steepest the bilinear surface gets in each cell, given to the cell's four corners (dilated below)
-  const SL = new Float32Array(N*N);
-  for (let y = 0; y < N-1; y++) for (let x = 0; x < N-1; x++) {
-    const k = y*N+x, a = H[k], b = H[k+1], c = H[k+N], d = H[k+N+1];
-    const s = Math.hypot(Math.max(Math.abs(b-a), Math.abs(d-c)), Math.max(Math.abs(c-a), Math.abs(d-b))) / mpp;
-    if (s > SL[k]) SL[k] = s; if (s > SL[k+1]) SL[k+1] = s; if (s > SL[k+N]) SL[k+N] = s; if (s > SL[k+N+1]) SL[k+N+1] = s;
-  }
-  const hAt = (x, z) => {
-    let u = x/mpp - .5, v = z/mpp - .5;
-    u = Math.min(Math.max(u, 0), N-1.001); v = Math.min(Math.max(v, 0), N-1.001);
-    const i = Math.floor(u), j = Math.floor(v), fu = u-i, fv = v-j, k = j*N+i;
-    return (H[k]*(1-fu) + H[k+1]*fu)*(1-fv) + (H[k+N]*(1-fu) + H[k+N+1]*fu)*fv;
-  };
-
-  // the wide coarse grid, in metres above the same base as the detailed one
-  const F = meta.far, FNn = F.size, fmpp = F.mpp;
-  const fimg = await createImageBitmap(await farBlob, {colorSpaceConversion:'none', premultiplyAlpha:'none'});
-  c2.width = c2.height = FNn; cx.drawImage(fimg, 0, 0);
-  const fpx = cx.getImageData(0, 0, FNn, FNn).data;
-  const HF = new Float32Array(FNn*FNn), HFT = new Float32Array(FNn*FNn*4);
-  for (let i = 0; i < FNn*FNn; i++) HF[i] = (fpx[4*i]*256 + fpx[4*i+1]) / F.hscale + F.hmin - meta.hmin;
-  const hFarAt = (x, z) => {
-    let u = (x-F.origin[0])/fmpp - .5, v = (z-F.origin[1])/fmpp - .5;
-    u = Math.min(Math.max(u, 0), FNn-1.001); v = Math.min(Math.max(v, 0), FNn-1.001);
-    const i = Math.floor(u), j = Math.floor(v), fu = u-i, fv = v-j, k = j*FNn+i;
-    return (HF[k]*(1-fu) + HF[k+1]*fu)*(1-fv) + (HF[k+FNn]*(1-fu) + HF[k+FNn+1]*fu)*fv;
-  };
-  const W = N*mpp;
-  const hAny = (x, z) => {
-    const e = Math.min(x, z, W-x, W-z);
-    if (e >= 400) return hAt(x, z);
-    if (e <= 0) return hFarAt(x, z);
-    const w = e/400, ws = w*w*(3-2*w);
-    return hFarAt(x, z)*(1-ws) + hAt(x, z)*ws;
-  };
-
-  // ---- trail: densify, heights along it, profile ----
-  const P = [], orig = [];
-  meta.trail.forEach((p, i) => {
-    orig[i] = P.length; P.push(p);
-    const q = meta.trail[i+1]; if (!q) return;
-    const L = Math.hypot(q[0]-p[0], q[1]-p[1]), k = Math.ceil(L/2);
-    for (let j = 1; j < k; j++) P.push([p[0]+(q[0]-p[0])*j/k, p[1]+(q[1]-p[1])*j/k]);
-  });
-  const n = P.length, S = new Float64Array(n);
-  for (let i = 1; i < n; i++) S[i] = S[i-1] + Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]);
-  const raw = P.map(p => hAt(p[0], p[1]));
-  const smooth = (arr, sig) => arr.map((_, i) => {
-    let a = 0, w = 0;
-    for (let j = i; j >= 0 && S[i]-S[j] < 3*sig; j--) { const g = Math.exp(-((S[i]-S[j])**2)/(2*sig*sig)); a += arr[j]*g; w += g; }
-    for (let j = i+1; j < n && S[j]-S[i] < 3*sig; j++) { const g = Math.exp(-((S[j]-S[i])**2)/(2*sig*sig)); a += arr[j]*g; w += g; }
-    return a/w;
-  });
-  const Y = smooth(raw, 4), Yp = smooth(raw, 15);
-  const total = S[n-1];
-  const gainTo = new Float64Array(n);
-  for (let i = 1; i < n; i++) gainTo[i] = gainTo[i-1] + Math.max(0, Yp[i]-Yp[i-1]);
-  const wps = meta.waypoints.map(w => ({name: w.name, s: S[orig[w.i]], kind: w.kind}));
-  const secs = (meta.sections || []).map(x => ({name: x.name, a: wps.find(w => w.name === x.from)?.s, b: wps.find(w => w.name === x.to)?.s})).filter(x => x.a != null && x.b != null);
-
-  // ---- trail distance field: a 2D SDF of the path, like a font glyph ----
-  const BAND = 14;
-  let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9;
-  for (const p of P) { bx0 = Math.min(bx0, p[0]); bz0 = Math.min(bz0, p[1]); bx1 = Math.max(bx1, p[0]); bz1 = Math.max(bz1, p[1]); }
-  bx0 -= BAND+2; bz0 -= BAND+2; bx1 += BAND+2; bz1 += BAND+2;
-  const tres = Math.max(1, (bx1-bx0)/4096, (bz1-bz0)/4096);
-  const TW = Math.ceil((bx1-bx0)/tres), TH = Math.ceil((bz1-bz0)/tres);
-  const TD = new Float32Array(TW*TH*4);
-  for (let i = 0; i < TW*TH; i++) TD[4*i] = 60;
-  for (let i = 0; i < n-1; i++) {
-    const [ax, az] = P[i], [bx, bz] = P[i+1], dx = bx-ax, dz = bz-az, L2 = dx*dx+dz*dz || 1e-9;
-    const i0 = Math.max(0, Math.floor((Math.min(ax,bx)-BAND-bx0)/tres)), i1 = Math.min(TW-1, Math.ceil((Math.max(ax,bx)+BAND-bx0)/tres));
-    const j0 = Math.max(0, Math.floor((Math.min(az,bz)-BAND-bz0)/tres)), j1 = Math.min(TH-1, Math.ceil((Math.max(az,bz)+BAND-bz0)/tres));
-    for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
-      const x = bx0 + (ii+.5)*tres, z = bz0 + (j+.5)*tres;
-      const u = Math.min(1, Math.max(0, ((x-ax)*dx + (z-az)*dz)/L2));
-      const d = Math.hypot(x-ax-u*dx, z-az-u*dz), k = 4*(j*TW+ii);
-      if (d < TD[k]) { TD[k] = d; TD[k+1] = Y[i] + u*(Y[i+1]-Y[i]); TD[k+2] = S[i] + u*(S[i+1]-S[i]); }
-    }
-  }
-  for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
-    const k = 4*(j*TW+i);
-    TD[k+1] = TD[k] < 59 ? Math.max(-6, Math.min(6, TD[k+1] - hAt(bx0+(i+.5)*tres, bz0+(j+.5)*tres))) : 0;
-  }
-
-  // ---- river and road distance field over the whole grid ----
-  const FN = 768, fres = N*mpp/FN, FB = 260, FD = new Float32Array(FN*FN*2).fill(999);
-  const burn = (lines, ch) => { for (const L of lines) for (let i = 0; i < L.length-1; i++) {
-    const [ax, az] = L[i], [bx, bz] = L[i+1], dx = bx-ax, dz = bz-az, L2 = dx*dx+dz*dz || 1e-9;
-    const i0 = Math.max(0, Math.floor((Math.min(ax,bx)-FB)/fres)), i1 = Math.min(FN-1, Math.ceil((Math.max(ax,bx)+FB)/fres));
-    const j0 = Math.max(0, Math.floor((Math.min(az,bz)-FB)/fres)), j1 = Math.min(FN-1, Math.ceil((Math.max(az,bz)+FB)/fres));
-    for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
-      const x = (ii+.5)*fres, z = (j+.5)*fres, u = Math.min(1, Math.max(0, ((x-ax)*dx+(z-az)*dz)/L2));
-      const d = Math.hypot(x-ax-u*dx, z-az-u*dz), k = 2*(j*FN+ii)+ch;
-      if (d < FD[k]) FD[k] = d;
-    }
-  } };
-  burn(meta.rivers, 0); burn(meta.roads, 1);
-
-  // highest ground within 24, 90, 350 and 1200 m of every texel (square max filters, van Herk / Gil-Werman)
-  const MX = new Float32Array(N*N*4), tmp = new Float32Array(N*N), out = new Float32Array(N*N);
-  const gA = new Float32Array(N), hA = new Float32Array(N);
-  const mf = (src, dst, off, stride, r) => {
-    const w = 2*r+1;
-    for (let i = 0; i < N; i++) { const v = src[off+i*stride]; gA[i] = i % w === 0 ? v : Math.max(gA[i-1], v); }
-    for (let i = N-1; i >= 0; i--) { const v = src[off+i*stride]; hA[i] = (i % w === w-1 || i === N-1) ? v : Math.max(hA[i+1], v); }
-    for (let i = 0; i < N; i++) dst[off+i*stride] = Math.max(hA[Math.max(i-r, 0)], gA[Math.min(i+r, N-1)]);
-  };
-  for (let y = 0; y < N; y++) mf(SL, tmp, y*N, 1, 13);
-  for (let x = 0; x < N; x++) mf(tmp, out, x, N, 13);
-  for (let i = 0; i < N*N; i++) HT[4*i+1] = out[i]*1.03 + .05;   // a slope bound valid 12 texels (45 m) around each point
-  // how high things can stand above the elevation data: rock detail and junipers everywhere (9 m),
-  // cottonwood groves near the river and ponderosas on the rims (21 m); widened so a canopy never pokes past its zone
-  const AL = new Float32Array(N*N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const k = y*N+x, E = H[k] + meta.hmin;
-    const fi = Math.min(FN-1, Math.floor((x+.5)*mpp/fres)), fj = Math.min(FN-1, Math.floor((y+.5)*mpp/fres));
-    AL[k] = ((E < 1385 && FD[2*(fj*FN+fi)] < 260) || E > 1840) ? 21 : 9;
-  }
-  for (let y = 0; y < N; y++) mf(AL, tmp, y*N, 1, 6);
-  for (let x = 0; x < N; x++) mf(tmp, out, x, N, 6);
-  const HA = new Float32Array(N*N);
-  for (let i = 0; i < N*N; i++) { HT[4*i+3] = out[i]; HA[i] = H[i] + out[i]; }
-  [24, 90, 350, 1200].forEach((R, c) => {
-    const r = Math.ceil(R/mpp) + 1;
-    for (let y = 0; y < N; y++) mf(HA, tmp, y*N, 1, r);
-    for (let x = 0; x < N; x++) mf(tmp, out, x, N, r);
-    for (let i = 0; i < N*N; i++) MX[4*i+c] = out[i] + .6;
-  });
-
-  // the coarse grid gets the same fields; where it overlaps the detailed grid it takes the detailed heights' maximum
-  const mfN = (src, dst, len, off, stride, r, g, h) => {
-    const w = 2*r+1;
-    for (let i = 0; i < len; i++) { const v = src[off+i*stride]; g[i] = i % w === 0 ? v : Math.max(g[i-1], v); }
-    for (let i = len-1; i >= 0; i--) { const v = src[off+i*stride]; h[i] = (i % w === w-1 || i === len-1) ? v : Math.max(h[i+1], v); }
-    for (let i = 0; i < len; i++) dst[off+i*stride] = Math.max(h[Math.max(i-r, 0)], g[Math.min(i+r, len-1)]);
-  };
-  const fg = new Float32Array(FNn), fh = new Float32Array(FNn), ftmp = new Float32Array(FNn*FNn), fout = new Float32Array(FNn*FNn);
-  const dil = (src, r) => { for (let y = 0; y < FNn; y++) mfN(src, ftmp, FNn, y*FNn, 1, r, fg, fh); for (let x = 0; x < FNn; x++) mfN(ftmp, fout, FNn, x, FNn, r, fg, fh); return fout; };
-  const FSL = new Float32Array(FNn*FNn);
-  for (let y = 0; y < FNn-1; y++) for (let x = 0; x < FNn-1; x++) {
-    const k = y*FNn+x, a = HF[k], b = HF[k+1], c = HF[k+FNn], d = HF[k+FNn+1];
-    const sl = Math.hypot(Math.max(Math.abs(b-a), Math.abs(d-c)), Math.max(Math.abs(c-a), Math.abs(d-b))) / fmpp;
-    for (const q of [k, k+1, k+FNn, k+FNn+1]) if (sl > FSL[q]) FSL[q] = sl;
-  }
-  dil(FSL, 3);
-  for (let y = 0; y < FNn; y++) for (let x = 0; x < FNn; x++) {
-    const k = y*FNn+x, xm = Math.max(x-1,0), xp = Math.min(x+1,FNn-1), ym = Math.max(y-1,0), yp = Math.min(y+1,FNn-1);
-    HFT[4*k] = HF[k]; HFT[4*k+1] = fout[k]*1.03 + .05; HFT[4*k+3] = 5;
-    HFT[4*k+2] = Math.hypot((HF[y*FNn+xp]-HF[y*FNn+xm])/((xp-xm)*fmpp), (HF[yp*FNn+x]-HF[ym*FNn+x])/((yp-ym)*fmpp));
-  }
-  const FBASE = new Float32Array(FNn*FNn);
-  for (let i = 0; i < FNn*FNn; i++) FBASE[i] = HF[i] + 5;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const fi = Math.floor(((x+.5)*mpp - F.origin[0])/fmpp), fj = Math.floor(((y+.5)*mpp - F.origin[1])/fmpp);
-    if (fi >= 0 && fj >= 0 && fi < FNn && fj < FNn) { const q = fj*FNn+fi; if (HA[y*N+x] > FBASE[q]) FBASE[q] = HA[y*N+x]; }
-  }
-  const MXF = new Float32Array(FNn*FNn*4);
-  [24, 90, 350, 1200].forEach((R, c) => { dil(FBASE, Math.ceil(R/fmpp) + 1); for (let i = 0; i < FNn*FNn; i++) MXF[4*i+c] = fout[i] + .6; });
-  let hmaxRel = 0;
-  for (let i = 0; i < N*N; i++) if (HA[i] > hmaxRel) hmaxRel = HA[i];
-  for (let i = 0; i < FNn*FNn; i++) if (FBASE[i] > hmaxRel) hmaxRel = FBASE[i];
-
-
-  // ---- GL setup ----
-  const linF = !!gl.getExtension('OES_texture_float_linear');
-  const mkTex = (unit, w, h, ifmt, fmt, data, filt, wrap) => {
-    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, gl.FLOAT, data);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-    return t;
-  };
-  mkTex(0, N, N, gl.RGBA32F, gl.RGBA, HT, linF ? gl.LINEAR : gl.NEAREST, gl.CLAMP_TO_EDGE);
-  mkTex(1, TW, TH, gl.RGBA16F, gl.RGBA, TD, gl.LINEAR, gl.CLAMP_TO_EDGE);
-  mkTex(2, FN, FN, gl.RG16F, gl.RG, FD, gl.LINEAR, gl.CLAMP_TO_EDGE);
-  mkTex(3, N, N, gl.RGBA16F, gl.RGBA, MX, gl.LINEAR, gl.CLAMP_TO_EDGE);
-  mkTex(4, FNn, FNn, gl.RGBA32F, gl.RGBA, HFT, linF ? gl.LINEAR : gl.NEAREST, gl.MIRRORED_REPEAT);
-  mkTex(5, FNn, FNn, gl.RGBA16F, gl.RGBA, MXF, gl.LINEAR, gl.MIRRORED_REPEAT);
-
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}'));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, '#version 300 es\n' + (linF ? '#define HWLIN\n' : '') + $('fs').textContent));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  gl.useProgram(prog);
-  gl.bindVertexArray(gl.createVertexArray());
-  const U = {}; for (const nm of ['uH','uT','uF','uM','uHF','uMF','uFar','uFN','uRes','uCam','uRot','uFocal','uSun','uSunCol','uN','uMpp','uTop','uHmin','uProg','uSeason','uTB','uHiker','uLay','uClear','uShift']) U[nm] = gl.getUniformLocation(prog, nm);
-  gl.uniform1i(U.uH, 0); gl.uniform1i(U.uT, 1); gl.uniform1i(U.uF, 2); gl.uniform1i(U.uM, 3); gl.uniform1i(U.uHF, 4); gl.uniform1i(U.uMF, 5);
-  gl.uniform4f(U.uFar, F.origin[0], F.origin[1], FNn*fmpp, fmpp); gl.uniform1f(U.uFN, FNn);
-  gl.uniform1f(U.uN, N); gl.uniform1f(U.uMpp, mpp); gl.uniform1f(U.uTop, hmaxRel); gl.uniform1f(U.uHmin, meta.hmin);
-  gl.uniform4f(U.uTB, bx0, bz0, TW*tres, TH*tres);
-
-  // ---- state ----
-  const SEASONS = {mar:{doy:79, dst:true, i:0}, jun:{doy:172, dst:true, i:1}, sep:{doy:293, dst:true, i:2}, dec:{doy:355, dst:false, i:3}};
-  const st = {mode:'hike', s:0, playing:false, hour:9.5, season:'mar', speed:30, obj:true, ovh:true, line:true, pins:true, qual:'auto'};
-  const look = {yaw:0, pitch:0}, drone = {yaw:0, el:.42, dist:90};
-  const free = {x:0, y:0, z:0, yaw:0, pitch:0};
-  let heading = null;
-
-  const posAt = s => {
-    s = Math.min(Math.max(s, 0), total);
-    let lo = 0, hi = n-1; while (hi-lo > 1) { const m = (lo+hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
-    const u = (s-S[lo])/((S[hi]-S[lo]) || 1);
-    return [P[lo][0]+(P[hi][0]-P[lo][0])*u, Y[lo]+(Y[hi]-Y[lo])*u, P[lo][1]+(P[hi][1]-P[lo][1])*u, lo];
-  };
-  const yawAt = s => { const a = posAt(s-4), b = posAt(s+14); return Math.atan2(b[0]-a[0], -(b[2]-a[2])); };
-  const angLerp = (a, b, k) => { let d = b-a; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return a + d*k; };
-  const fwd = (yaw, pitch) => [Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
-  const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x/l); };
-  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-
-  function sunDir() {
-    const se = SEASONS[st.season], lat = meta.center[0]*Math.PI/180, lon = meta.center[1];
-    const g = 2*Math.PI/365*(se.doy-1+(st.hour-12)/24);
-    const decl = .006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
-    const eot = 229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
-    const tst = st.hour*60 + eot + 4*lon - 60*(se.dst ? -6 : -7);
-    const ha = (tst/4-180)*Math.PI/180;
-    const E = -Math.cos(decl)*Math.sin(ha), Nn = Math.sin(decl)*Math.cos(lat)-Math.cos(decl)*Math.cos(ha)*Math.sin(lat), Up = Math.sin(decl)*Math.sin(lat)+Math.cos(decl)*Math.cos(ha)*Math.cos(lat);
-    return [E, Up, -Nn];
-  }
-  function sunColor(up) {
-    const alt = Math.asin(Math.max(-1, Math.min(1, up)))*180/Math.PI;
-    if (alt < -2) return [0, 0, 0];
-    const m = 1/(Math.max(Math.sin(Math.max(alt, 0)*Math.PI/180), 0) + .15*Math.pow(Math.max(alt, -1.9)+3.885, -1.253));
-    const f = Math.min(1, (alt+2)/3);
-    return [.09, .17, .38].map(b => Math.exp(-b*m*.6)*f);
-  }
-
-  // ---- vistas: the direction with the longest sight line from each viewpoint ----
-  const vistaYaw = s0 => {
-    const p = posAt(s0), eye = p[1]+1.7;
-    let best = 0, bestYaw = 0;
-    for (let a = 0; a < 72; a++) {
-      const yaw = a/72*2*Math.PI, dx = Math.sin(yaw), dz = -Math.cos(yaw);
-      let d = 20, seen = 0, drop = 0;
-      for (; d < 9000; d *= 1.06) { const h = hAny(p[0]+dx*d, p[2]+dz*d); if (h > eye + d*.02) break; seen = d; drop = Math.max(drop, eye-h); }
-      const score = seen + drop*4;
-      if (score > best) { best = score; bestYaw = yaw; }
-    }
-    return bestYaw;
-  };
-  const views = wps.filter(w => w.kind === 'view').map(w => ({s: w.s, yaw: vistaYaw(w.s)}));
-  let pano = 0;
-
-  // ---- camera ----
-  let cam = [0, 0, 0], rot = new Float32Array(9), focal = 1.6;
-  function updateCamera(dt) {
-    const hp = posAt(st.s), hy = yawAt(st.s);
-    heading = heading == null ? hy : angLerp(heading, hy, 1-Math.exp(-dt*2.5));
-    let f;
-    for (const v of views) { const w = 1-Math.min(1, Math.max(0, (Math.abs(st.s-v.s)-15)/30)); if (w > 0) heading = angLerp(heading, v.yaw, w*(1-Math.exp(-dt*2))); }
-    if (st.mode === 'hike') {
-      if (pano > 0 && !drag) { const d = Math.min(pano, dt*.16); look.yaw += d; pano -= d; if (pano > 0) need = true; }
-      else if (st.playing && !drag) { look.yaw *= Math.exp(-dt*.6); look.pitch *= Math.exp(-dt*.6); }
-      const a = posAt(st.s-6), b = posAt(st.s+10), grade = (b[1]-a[1])/16;
-      cam = [hp[0], hp[1]+1.7, hp[2]];
-      f = fwd(heading+look.yaw, Math.max(-1.45, Math.min(1.45, Math.atan(grade)*.4-.03+look.pitch)));
-      focal = 1.5;
-    } else if (st.mode === 'drone') {
-      const y = heading+drone.yaw, ce = Math.cos(drone.el);
-      const tgt = [hp[0], hp[1]+1, hp[2]];
-      cam = [tgt[0]-Math.sin(y)*ce*drone.dist, tgt[1]+Math.sin(drone.el)*drone.dist, tgt[2]+Math.cos(y)*ce*drone.dist];
-      cam[1] = Math.max(cam[1], hAny(cam[0], cam[2])+4);
-      f = norm([tgt[0]-cam[0], tgt[1]-cam[1], tgt[2]-cam[2]]);
-      focal = 1.75;
-    } else {
-      const sp = (12 + Math.max(0, free.y - hAny(free.x, free.z))*.9) * (keys.has('ShiftLeft')||keys.has('ShiftRight') ? 4 : 1) * dt;
-      const fw = fwd(free.yaw, free.pitch), rt = norm(cross(fw, [0,1,0]));
-      const mv = (k, v, s) => { if (keys.has(k)) { free.x += v[0]*s; free.y += v[1]*s; free.z += v[2]*s; } };
-      mv('KeyW', fw, sp); mv('ArrowUp', fw, sp); mv('KeyS', fw, -sp); mv('ArrowDown', fw, -sp);
-      mv('KeyD', rt, sp); mv('ArrowRight', rt, sp); mv('KeyA', rt, -sp); mv('ArrowLeft', rt, -sp);
-      mv('KeyE', [0,1,0], sp); mv('KeyQ', [0,1,0], -sp);
-      if (!cmp) free.y = Math.max(free.y, hAny(free.x, free.z)+2);
-      cam = [free.x, free.y, free.z]; f = fwd(free.yaw, free.pitch); focal = cmp ? cmp.focal : 1.6;
-    }
-    const r = norm(cross(f, [0,1,0])), u = cross(r, f);
-    rot.set([r[0], r[1], r[2], u[0], u[1], u[2], f[0], f[1], f[2]]);
-  }
-  function enterFree() {
-    free.x = cam[0]; free.y = cam[1]; free.z = cam[2];
-    const f = [rot[6], rot[7], rot[8]];
-    free.yaw = Math.atan2(f[0], -f[2]); free.pitch = Math.asin(Math.max(-1, Math.min(1, f[1])));
-  }
-
-  // ---- input ----
-  const keys = new Set(); let drag = null; const ptrs = new Map(); let pinch0 = 0;
-  addEventListener('keydown', e => {
-    if (e.target.closest('select,input')) return;
-    if (e.code === 'Space') { e.preventDefault(); setPlay(!st.playing); return; }
-    if (e.key === '1') setMode('hike'); else if (e.key === '2') setMode('drone'); else if (e.key === '3') setMode('free');
-    else if (st.mode !== 'free' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target === document.body) { setS(st.s + (e.key === 'ArrowRight' ? 25 : -25)); }
-    else keys.add(e.code);
-    wake();
-  });
-  addEventListener('keyup', e => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; if (ptrs.size === 2) pinch0 = pdist(); });
-  const pdist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
-  cv.addEventListener('pointermove', e => {
-    if (!ptrs.has(e.pointerId)) return;
-    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptrs.size === 2) { const d = pdist(); if (pinch0) zoom(pinch0/d); pinch0 = d; return; }
-    const dx = e.clientX-drag[0], dy = e.clientY-drag[1]; drag = [e.clientX, e.clientY];
-    const k = 2.4/cv.clientHeight;
-    if (st.mode === 'hike') { look.yaw += dx*k; look.pitch = Math.max(-1.3, Math.min(1.3, look.pitch-dy*k)); }
-    else if (st.mode === 'drone') { drone.yaw += dx*k; drone.el = Math.max(.03, Math.min(1.5, drone.el+dy*k)); }
-    else { free.yaw += dx*k; free.pitch = Math.max(-1.5, Math.min(1.5, free.pitch-dy*k)); }
-    wake();
-  });
-  const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; else drag = [...ptrs.values()][0]; pinch0 = 0; };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  const zoom = f => { if (st.mode === 'drone') drone.dist = Math.max(6, Math.min(5000, drone.dist*f)); else if (st.mode === 'free') { const v = fwd(free.yaw, free.pitch), s = (f-1)*-200; free.x += v[0]*s; free.y += v[1]*s; free.z += v[2]*s; } wake(); };
-  cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY*.0012)); }, {passive:false});
-
-  const setMode = m => {
-    if (m === 'free' && st.mode !== 'free') enterFree();
-    st.mode = m;
-    for (const [id, v] of [['mHike','hike'],['mDrone','drone'],['mFree','free']]) $(id).setAttribute('aria-pressed', String(v === m));
-    wake();
-  };
-  $('mHike').onclick = () => setMode('hike'); $('mDrone').onclick = () => setMode('drone'); $('mFree').onclick = () => setMode('free');
-  const setPlay = on => {
-    if (on && st.s >= total-1) st.s = 0;
-    if (on) pano = 0;
-    st.playing = on;
-    $('pIcon').innerHTML = on ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>';
-    $('play').setAttribute('aria-label', on ? 'Pause the hike' : 'Play the hike');
-    wake();
-  };
-  $('play').onclick = () => setPlay(!st.playing);
-  const fmtTime = h => { const hh = Math.floor(h), mm = Math.round((h-hh)*60/5)*5, H2 = hh + (mm === 60 ? 1 : 0), M2 = mm % 60;
-    return `${((H2+11)%12)+1}:${String(M2).padStart(2,'0')} ${H2 < 12 ? 'am' : 'pm'} ${SEASONS[st.season].dst ? 'MDT' : 'MST'}`; };
-  const syncUI = () => {
-    $('tTime').value = st.hour; $('oTime').textContent = fmtTime(st.hour);
-    $('tSeason').value = st.season; $('tSpeed').value = String(st.speed); $('tQual').value = st.qual;
-    $('lObj').checked = st.obj; $('lOvh').checked = st.ovh; $('lLine').checked = st.line; $('lPin').checked = st.pins;
-  };
-  $('tTime').oninput = e => { st.hour = +e.target.value; $('oTime').textContent = fmtTime(st.hour); wake(); };
-  $('tSeason').onchange = e => { st.season = e.target.value; $('oTime').textContent = fmtTime(st.hour); wake(); };
-  $('tSpeed').onchange = e => { st.speed = +e.target.value; };
-  $('tQual').onchange = e => { st.qual = e.target.value; scale = st.qual === 'fast' ? .4 : st.qual === 'sharp' ? 1 : .6; wake(); };
-  for (const [id, k] of [['lObj','obj'],['lOvh','ovh'],['lLine','line'],['lPin','pins']]) $(id).onchange = e => { st[k] = e.target.checked; wake(); };
-  $('gear').onclick = () => { const p = $('panel'), open = p.hidden; p.hidden = !open; $('gear').setAttribute('aria-expanded', String(open)); };
-  const mq = matchMedia('(max-width:1000px)');
-  const fitPanel = () => { $('panel').hidden = mq.matches; $('gear').setAttribute('aria-expanded', 'false'); };
-  mq.addEventListener('change', fitPanel); fitPanel();
-
-  // ---- real photos (see fit_photos.py): where each was taken and which way it looks ----
-  let photos = [], cmp = null;
-
-  // ---- elevation profile ----
-  const psvg = $('psvg'), prof = $('prof');
-  const yMin = Math.min(...Yp), yMax = Math.max(...Yp);
-  let PW = 0, PH = 0;
-  const sx = s => s/total*PW, sy = y => PH-6-(y-yMin)/(yMax-yMin)*(PH-46);
-  function drawProfile() {
-    PW = prof.clientWidth; PH = prof.clientHeight;
-    if (!PW) return;
-    const step = Math.max(1, Math.floor(n/400));
-    let line = '';
-    for (let i = 0; i < n; i += step) line += (i ? 'L' : 'M') + sx(S[i]).toFixed(1) + ',' + sy(Yp[i]).toFixed(1);
-    line += 'L' + PW.toFixed(1) + ',' + sy(Yp[n-1]).toFixed(1);
-    const area = line + `L${PW},${PH}L0,${PH}Z`;
-    let labels = '', rowEnd = [-1e9, -1e9];
-    for (const w of wps) {
-      const x = sx(w.s), anchor = x < 50 ? 'start' : x > PW-50 ? 'end' : 'middle';
-      const wdt = w.name.length*7, left = anchor === 'start' ? x : anchor === 'end' ? x-wdt : x-wdt/2;
-      const row = left > rowEnd[0]+8 ? 0 : left > rowEnd[1]+8 ? 1 : -1;
-      if (row < 0) continue;
-      rowEnd[row] = left+wdt;
-      labels += `<line x1="${x}" x2="${x}" y1="${row ? 30 : 14}" y2="${PH}" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="2 3"/><text x="${x}" y="${row ? 27 : 11}" text-anchor="${anchor}">${esc(w.name)}</text>`;
-    }
-    for (const sc of secs) {
-      const mid = (sx(sc.a)+sx(sc.b))/2, half = sc.name.length*3.5;
-      labels += `<rect x="${sx(sc.a)}" y="${PH-4}" width="${sx(sc.b)-sx(sc.a)}" height="4" fill="var(--acc)"/><text class="m" x="${Math.min(Math.max(mid, half), PW-half)}" y="${PH-8}" text-anchor="middle">${esc(sc.name)}</text>`;
-    }
-    const tk = [...photos.entries()].filter(([, p]) => p.near).map(([k, p]) => ({k, p, x0: sx(p.s), x: sx(p.s)}));
-    for (let j = 1; j < tk.length; j++) tk[j].x = Math.max(tk[j].x, tk[j-1].x+23);
-    for (let j = tk.length-1; j >= 0; j--) tk[j].x = Math.min(tk[j].x, j === tk.length-1 ? PW-11 : tk[j+1].x-23);
-    for (const {k, p, x0, x} of tk) {
-      const cy = PH-34;
-      labels += `<g class="pin" data-photo="${k}" style="cursor:pointer"><title>${esc(p.caption)}</title><path d="M${x0},${cy+18}L${x},${cy+10}" fill="none" stroke="var(--ink)" stroke-opacity=".5"/><circle cx="${x0}" cy="${cy+18}" r="2" fill="var(--ink)"/><circle cx="${x}" cy="${cy}" r="10.5" fill="#1d1d1d" stroke="var(--bg)" stroke-width="2"/><text x="${x}" y="${cy+4}" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:700">${k+1}</text></g>`;
-    }
-    psvg.innerHTML = `<defs><clipPath id="walked"><rect id="wclip" x="0" y="0" width="0" height="${PH}"/></clipPath></defs>
-      <path d="${area}" fill="var(--acc)" fill-opacity=".12"/><path d="${area}" fill="var(--acc)" fill-opacity=".35" clip-path="url(#walked)"/>
-      <path d="${line}" fill="none" stroke="var(--acc)" stroke-width="2"/>${labels}
-      <g id="pdot"><line id="pl" y1="0" stroke="var(--ink)" stroke-width="1.5"/><circle id="pc" r="6" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/></g>`;
-    updateHud();
-  }
-  new ResizeObserver(drawProfile).observe(prof);
-  const setS = s => { st.s = Math.min(Math.max(s, 0), total); if (st.s >= total && st.playing) { setPlay(false); if (st.mode === 'hike') pano = 2*Math.PI; } wake(); };
-  let pDrag = false;
-  const pAt = e => { const r = prof.getBoundingClientRect(); setS((e.clientX-r.left)/r.width*total); };
-  prof.addEventListener('pointerdown', e => { const ph = e.target.closest('[data-photo]'); if (ph) { openPhoto(+ph.dataset.photo); return; } pDrag = true; prof.setPointerCapture(e.pointerId); pAt(e); });
-  prof.addEventListener('pointermove', e => { if (pDrag) pAt(e); });
-  prof.addEventListener('pointerup', () => pDrag = false);
-  prof.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { setS(st.s+50); e.preventDefault(); } if (e.key === 'ArrowLeft') { setS(st.s-50); e.preventDefault(); } });
-
-  let lastHud = '';
-  function updateHud() {
-    const p = posAt(st.s), i = p[3];
-    const a = posAt(st.s-8), b = posAt(st.s+8), grade = (b[1]-a[1])/16*100;
-    const key = [st.s.toFixed(0), grade.toFixed(0)].join();
-    const x = sx(st.s), y = PH ? sy(Yp[i]) : 0;
-    const pc = $('pc'); if (pc) { pc.setAttribute('cx', x); pc.setAttribute('cy', y); $('pl').setAttribute('x1', x); $('pl').setAttribute('x2', x); $('pl').setAttribute('y2', PH); $('wclip').setAttribute('width', x); }
-    if (key === lastHud) return; lastHud = key;
-    $('sDist').textContent = (st.s/1000).toFixed(2) + ' km';
-    $('sEle').textContent = Math.round(p[1]+meta.hmin).toLocaleString() + ' m';
-    $('sGain').textContent = '+' + Math.round(gainTo[i]) + ' m';
-    $('sGrade').textContent = Math.round(grade) + '%';
-    const nx = wps.find(w => w.s > st.s+1);
-    let sec = nx ? `${nx.name} in ${((nx.s-st.s)/1000).toFixed(2)} km` : `${wps[wps.length-1].name} reached`;
-    for (const sc of secs) if (st.s >= sc.a && st.s < sc.b-1) sec = sc.name + ' · ' + sec;
-    $('sec').textContent = sec;
-    prof.setAttribute('aria-valuenow', Math.round(st.s)); prof.setAttribute('aria-valuemax', Math.round(total));
-    prof.setAttribute('aria-valuetext', `${(st.s/1000).toFixed(2)} km, ${sec}`);
-  }
-
-  // ---- photo spots: pins with view cones over the render, and the side-by-side view ----
-  const pinsEl = $('pins'), D2R = Math.PI/180;
-  const project = (x, y, z) => {
-    const v = [x-cam[0], y-cam[1], z-cam[2]];
-    const cz = v[0]*rot[6]+v[1]*rot[7]+v[2]*rot[8];
-    if (cz < .5) return null;
-    const W = cv.clientWidth, Hh = cv.clientHeight;
-    return [W/2 + (v[0]*rot[0]+v[1]*rot[1]+v[2]*rot[2])/cz*focal*Hh/2, Hh/2 - (v[0]*rot[3]+v[1]*rot[4]+v[2]*rot[5])/cz*focal*Hh/2, cz];
-  };
-  const seen = (x, y, z) => {   // a coarse terrain test between the eye and the point
-    for (let k = 1; k < 24; k++) { const t = k/24, px = cam[0]+(x-cam[0])*t, py = cam[1]+(y-cam[1])*t, pz = cam[2]+(z-cam[2])*t; if (hAny(px, pz) > py+1) return false; }
-    return true;
-  };
-  function drawPins() {
-    if (!photos.length || !st.pins || cmp) { if (pinsEl.firstChild) pinsEl.innerHTML = ''; return; }
-    let out = '';
-    const order = photos.map((p, k) => [k, Math.hypot(p.x-cam[0], p.z-cam[2])]).sort((a, b) => b[1]-a[1]);
-    for (const [k, dist] of order) {
-      const p = photos[k], gy = hAny(p.x, p.z), ey = gy+1.6;
-      if (dist < 4 || dist > 6000) continue;
-      const L = Math.max(25, dist*.12), hd = p.heading*D2R, hf = Math.min(p.hfov, 160)*D2R/2;
-      const a = project(p.x, ey, p.z); if (!a) continue;
-      const fan = []; for (let j = 0; j <= 8; j++) { const t = hd-hf+2*hf*j/8; const q = project(p.x+Math.sin(t)*L, ey+Math.tan(p.pitch*D2R)*L, p.z-Math.cos(t)*L); if (q) fan.push(q); }
-      const g = project(p.x, gy, p.z), top = project(p.x, ey+Math.max(6, dist*.025), p.z);
-      const op = seen(p.x, ey+1, p.z) ? 1 : .35;
-      out += `<g class="pin" data-photo="${k}" opacity="${op}"><title>${esc(p.caption)}</title>`;
-      if (fan.length > 1) out += `<path d="M${a[0].toFixed(1)},${a[1].toFixed(1)}${fan.map(q => 'L'+q[0].toFixed(1)+','+q[1].toFixed(1)).join('')}Z" fill="#ff8a4c" fill-opacity=".28" stroke="#ff8a4c" stroke-width="1.5"/>`;
-      if (g && top) out += `<line x1="${g[0].toFixed(1)}" y1="${g[1].toFixed(1)}" x2="${top[0].toFixed(1)}" y2="${top[1].toFixed(1)}" stroke="#fff" stroke-width="2"/>`;
-      const c = top || a;
-      out += `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="13" fill="#1d1d1d" stroke="#fff" stroke-width="2"/><text x="${c[0].toFixed(1)}" y="${(c[1]+.5).toFixed(1)}">${k+1}</text></g>`;
-    }
-    pinsEl.innerHTML = out;
-  }
-  pinsEl.addEventListener('click', e => { const g = e.target.closest('[data-photo]'); if (g) openPhoto(+g.dataset.photo); });
-
-  // the photo, contained in the window; the render's lens is set so the two line up
-  function layoutCmp() {
-    if (!cmp) return;
-    // fit the photo in the space above the caption card, and move the render's optical centre to the photo's
-    const p = photos[cmp.k], W = innerWidth, Hh = innerHeight;
-    const ah = Math.max(Hh*.45, $('cCard').getBoundingClientRect().top - 8);
-    const k = Math.min(W/p.w, ah/p.h), bw = p.w*k, bh = p.h*k;
-    const fpx = p.proj === 'cyl' ? bw/(p.hfov*D2R) : (bw/2)/Math.tan(p.hfov*D2R/2);
-    cmp.focal = fpx/(Hh/2);
-    cmp.box = [(W-bw)/2, (ah-bh)/2, bw, bh];
-    cmp.shift = [0, (Hh/2 - ah/2)/(Hh/2)];
-    $('cSplit').style.top = cmp.box[1]+'px'; $('cSplit').style.bottom = 'auto'; $('cSplit').style.height = bh+'px';
-    Object.assign($('cBox').style, {left: cmp.box[0]+'px', top: cmp.box[1]+'px', width: bw+'px', height: bh+'px'});
-    placeSplit();
-  }
-  function placeSplit() {
-    const [x0, , bw] = cmp.box, x = x0 + bw*cmp.mix;
-    $('cSplit').style.left = x + 'px';
-    $('cImg').style.clipPath = `inset(0 ${(100-cmp.mix*100).toFixed(2)}% 0 0)`;
-    $('cMix').value = Math.round(cmp.mix*100);
-  }
-  const monthSeason = m => m <= 2 || m === 12 ? 'dec' : m <= 4 ? 'mar' : m <= 8 ? 'jun' : 'sep';
-  function openPhoto(k) {
-    k = (k + photos.length) % photos.length;
-    const p = photos[k];
-    if (!cmp) cmp = {mix: .5, back: {st: {...st}, free: {...free}}};
-    cmp.k = k;
-    setPlay(false);
-    if (p.near) st.s = p.s;
-    const d = p.date.match(/^(\d+)-(\d+)-(\d+)(?:T(\d+):(\d+))?/);
-    if (d) { st.season = monthSeason(+d[2]); if (d[4]) st.hour = Math.min(20, Math.max(5.5, +d[4] + d[5]/60)); else if (/sunset/i.test(p.caption)) st.hour = 18.9; }
-    syncUI();
-    if (st.mode !== 'free') setMode('free');
-    // on the trail, stand where the hike view stands (the trail bench, eye 1.7 m); elsewhere clear the rock detail
-    const tp = posAt(p.s), onTrail = p.near && Math.hypot(tp[0]-p.x, tp[2]-p.z) < 3;
-    // eye 1.7 m over the higher of the trail bench and the rock (on a crest the smoothed trail runs below it), plus the rock relief
-    const ex = onTrail ? tp[0] : p.x, ez = onTrail ? tp[2] : p.z;
-    let gmax = onTrail ? tp[1] : -1e9;
-    for (let a = 0; a < 8; a++) gmax = Math.max(gmax, hAny(ex+Math.sin(a*Math.PI/4)*1.5, ez+Math.cos(a*Math.PI/4)*1.5));
-    Object.assign(free, {x: ex, z: ez, y: Math.max(gmax, hAny(ex, ez)) + 1.7 + .8});
-    Object.assign(free, {yaw: p.heading*D2R, pitch: p.pitch*D2R});
-    $('cImg').src = 'photos/' + p.id + '.jpg';
-    $('cImg').alt = p.caption;
-    $('cTtl').textContent = `${k+1}. ${p.caption}`;
-    $('cBy').innerHTML = `${esc(p.author)} · ${esc(p.date.slice(0, 10))} · ${esc(p.license)} · <a href="${esc(p.src)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
-    const rec = p.recordedHeading != null ? `; the camera recorded ${Math.round(p.recordedHeading)}°` : '';
-    $('cCam').textContent = `Stand point ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} (geotag) · facing ${Math.round(p.heading)}°${rec} · tilt ${p.pitch > 0 ? '+' : ''}${p.pitch.toFixed(1)}° · ${p.proj === 'cyl' ? 'panorama ' : ''}${Math.round(p.hfov)}° wide · skyline fit within ${p.err.toFixed(1)}°`;
-    document.body.classList.add('cmp'); $('cmp').hidden = false;
-    layoutCmp(); wake();
-  }
-  function closePhoto() {
-    if (!cmp) return;
-    const b = cmp.back; cmp = null;
-    Object.assign(free, b.free); st.s = b.st.s; st.hour = b.st.hour; st.season = b.st.season;
-    syncUI(); setMode(b.st.mode);
-    document.body.classList.remove('cmp'); $('cmp').hidden = true; wake();
-  }
-  $('cPrev').onclick = () => openPhoto(cmp.k-1); $('cNext').onclick = () => openPhoto(cmp.k+1); $('cClose').onclick = closePhoto;
-  $('cMix').oninput = e => { cmp.mix = e.target.value/100; placeSplit(); };
-  {
-    const sp = $('cSplit'); let on = false;
-    const mv = e => { if (!on) return; const [x0, , bw] = cmp.box; cmp.mix = Math.min(1, Math.max(0, (e.clientX-x0)/bw)); placeSplit(); };
-    sp.addEventListener('pointerdown', e => { on = true; sp.setPointerCapture(e.pointerId); mv(e); });
-    sp.addEventListener('pointermove', mv);
-    sp.addEventListener('pointerup', () => on = false); sp.addEventListener('pointercancel', () => on = false);
-  }
-  addEventListener('resize', layoutCmp);
-  addEventListener('keydown', e => {
-    if (!cmp) return;
-    if (e.key === 'Escape') closePhoto();
-    else if (e.key === ']' || e.key === 'PageDown') openPhoto(cmp.k+1);
-    else if (e.key === '[' || e.key === 'PageUp') openPhoto(cmp.k-1);
-  });
-
-  photosP.then(list => {
-    photos = list.map(p => {
-      let best = 1e9, bi = 0;
-      for (let i = 0; i < n; i++) { const d = Math.hypot(P[i][0]-p.x, P[i][1]-p.z); if (d < best) { best = d; bi = i; } }
-      return {...p, s: S[bi], off: best, near: best < 150};
-    }).sort((a, b) => (a.near ? a.s : -1) - (b.near ? b.s : -1));
-    if (!photos.length) return;
-    $('lPinRow').hidden = false; $('phSet').hidden = false;
-    $('thumbs').innerHTML = photos.map((p, k) => `<button data-photo="${k}" title="${esc(p.caption)}" aria-label="Photo ${k+1}: ${esc(p.caption)}"><img src="photos/${p.id}_t.jpg" alt="" loading="lazy"><b>${k+1}</b></button>`).join('');
-    $('thumbs').onclick = e => { const b = e.target.closest('[data-photo]'); if (b) openPhoto(+b.dataset.photo); };
-    drawProfile(); wake();
-  });
-
-  // ---- render loop with adaptive resolution ----
-  let scale = .6, need = true, lastT = performance.now(), stillDone = false, idle = 0, slow = 0, fast = 0;
-  const wake = () => { need = true; stillDone = false; };
-  function render(sc) {
-    const dpr = Math.min(devicePixelRatio || 1, 1.25);
-    const w = Math.max(64, Math.round(cv.clientWidth*dpr*sc)), h = Math.max(48, Math.round(cv.clientHeight*dpr*sc));
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    gl.viewport(0, 0, w, h);
-    const sd = sunDir();
-    gl.uniform2f(U.uRes, w, h); gl.uniform3fv(U.uCam, cam); gl.uniformMatrix3fv(U.uRot, false, rot); gl.uniform1f(U.uFocal, focal);
-    gl.uniform3fv(U.uSun, sd); gl.uniform3fv(U.uSunCol, sunColor(sd[1]));
-    gl.uniform1f(U.uProg, st.s); gl.uniform1f(U.uSeason, SEASONS[st.season].i);
-    const hp = posAt(st.s);
-    gl.uniform4f(U.uHiker, hp[0], hp[1], hp[2], st.mode === 'hike' || cmp ? 0 : 1);
-    gl.uniform3f(U.uLay, +st.obj, +st.ovh, +st.line); gl.uniform1f(U.uClear, cmp ? 12 : 0);
-    gl.uniform2f(U.uShift, cmp ? cmp.shift[0] : 0, cmp ? cmp.shift[1] : 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    drawPins();
-  }
-  function frame(now) {
-    const dt = Math.min(.1, (now-lastT)/1000); lastT = now;
-    if (st.playing) setS(st.s + 1.2*st.speed*dt);
-    const moving = st.playing || drag || pDrag || keys.size || need;
-    if (moving) {
-      updateCamera(dt); updateHud();
-      if (st.qual === 'auto') {
-        if (dt > .034) { slow++; fast = 0; } else if (dt < .02) { fast++; slow = 0; } else { slow = fast = 0; }
-        if (slow > 4) { scale = Math.max(.25, scale*.85); slow = 0; }
-        if (fast > 20) { scale = Math.min(.8, scale*1.08); fast = 0; }
-      }
-      render(scale); need = false; idle = 0; stillDone = false;
-      $('oFps').textContent = Math.round(1/Math.max(dt, .001)) + ' fps';
-    } else if (!stillDone && (idle += dt) > .3) {
-      updateCamera(0); render(st.qual === 'fast' ? .6 : 1); stillDone = true;
-    }
-    requestAnimationFrame(frame);
-  }
-
-  // ---- keep the view across page updates ----
-  const hot = window.claude?.hot;
-  hot?.snapshot?.(() => cmp ? {st: {...cmp.back.st, playing:false}, look, drone, free: cmp.back.free} : {st: {...st, playing:false}, look, drone, free});
-  const boot = d => {
-    if (d?.st) Object.assign(st, d.st);
-    if (d?.look) Object.assign(look, d.look);
-    if (d?.drone) Object.assign(drone, d.drone);
-    if (d?.free) Object.assign(free, d.free);
-    syncUI(); setMode(st.mode);
-    $('load').remove();
-    requestAnimationFrame(frame);
-  };
-  if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
-  window.__hike = {st, setS, setMode, total, wake, openPhoto, closePhoto, get photos() { return photos; }};
-}
-}
-</script>
-</body>
+    <script type="module" src="app.js"></script>
+  </body>
 </html>

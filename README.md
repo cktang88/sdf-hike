@@ -1,108 +1,85 @@
-# SDF hike: Angels Landing, Zion
+# SDF Hike
 
-A browser demo that renders a real national-park hike by raymarching signed distance fields (SDFs) in a WebGL2 fragment shader. It walks the Angels Landing trail from the Grotto, up Walter's Wiggles to Scout Lookout and across the chains to the summit. You can watch it in first person, follow from a drone or fly freely, and change the time of day and the season.
+[Open the viewer](https://cktang88.github.io/sdf-hike/) · [Giza](https://cktang88.github.io/sdf-hike/?scene=giza) · [Maasai Mara](https://cktang88.github.io/sdf-hike/?scene=mara) · [Stonehenge](https://cktang88.github.io/sdf-hike/?scene=stonehenge)
 
-Real data sets the shape of the land. Everything smaller than the data's roughly 10 m resolution is generated procedurally inside the distance field.
+Explore four places in WebGL2. The viewer combines measured terrain, implicit surfaces, procedural materials and Gaussian splats. All assets ship with the site. No API key, build or external renderer is required.
 
-## Run it
-
-```sh
-python3 -m http.server 8000
-# open http://localhost:8000
-```
-
-Controls: drag to look, Space to play or pause, 1 2 3 to switch views (hike, drone, free). In free view, WASD and Q/E fly, and Shift goes faster. Drag the elevation profile to move along the trail.
-
-## How the scene is built
-
-Every pixel shoots a ray and steps along it by the distance the field says is safe, until it reaches a surface (sphere tracing). The field is a stack of layers:
-
-| Layer | Source | How it enters the distance field |
+| Destination | What to look for | Data and approximations |
 |---|---|---|
-| Terrain around the trail | USGS 3DEP elevation, 5.8 km at 3.8 m (`terrain.png`) | Height gap divided by the steepest slope within 45 m: a bound that is safe to step by |
-| Distant terrain | The same source, 23 km at 30 m (`terrain_far.png`) | Blends into the detailed grid over its last 400 m, so long views show the real mesas and rims |
-| Fast stepping over summits | Built at load time | The highest ground, plus the tallest thing that can stand on it, within 24, 90, 350 and 1200 m, so rays above the terrain take big safe steps |
-| Undercuts and alcoves | 3D noise on steep faces | Moves cliff faces in and out, which a height map cannot do |
-| Rock relief | Ridged gradient noise, 7 m down to a few cm | Octaves stop at the pixel footprint, so detail matches what each pixel can show |
-| Tree cover | One rule shared by every layer below | Green floor along the river, wooded slopes and ledges, bare slickrock domes, ponderosa forest on the rims |
-| Boulders, pinyon, juniper, oak, box elder | One hashed object per 8 m cell (about 530,000 cells), drawn within 700 m | Faceted blocks; trees with trunks and clumped canopies |
-| Cottonwood groves and ponderosa pines | One chance per 16 m cell, drawn within 1.6 km | 12–16 m cottonwoods by the river, tall pines on the rims |
-| Shrubs | One chance per 3.2 m cell, drawn within 160 m | Manzanita, oak brush and sage |
-| Stones | One hashed stone per 1.4 m cell: several million across the grid, drawn within 55 m | 5–32 cm faceted stones, thicker on talus |
-| Trail | OpenStreetMap line turned into a 2D distance field (like an SDF font) | Cuts a flat bench into the slope and draws the line |
-| River and road | OpenStreetMap lines, 2D distance fields | Carve the river bed and colour the water and the red-asphalt road |
+| Angels Landing | Follow the trail from the Grotto, over Walter’s Wiggles and past Scout Lookout. Try **Photos → 3D photo** at the summit. | USGS 3DEP bare-earth lidar, originally 1 m, sampled on a 2.85 m grid. OpenStreetMap trail, roads and river. Distant terrain uses a 30 m grid. |
+| Pyramids of Giza | Visit Khufu, Khafre and Menkaure, or look across the plateau at all three. | Approximate locations, base widths and surviving heights. The ground is levelled at the monuments to avoid counting their heights twice. Smaller pyramids and masonry are illustrative. |
+| Maasai Mara | Follow the track past elephants, giraffes and zebras. Trunks, tails and heads move during playback. | Regional elevations with a simulated herd, acacias and grasses. Animal locations are fictional. |
+| Stonehenge | See the sarsen circle, bluestones, inner horseshoe and Heel Stone. | Approximate arrangement with weathered, missing and fallen stones. The ground is adjusted near the circle and the bank and ditch are procedural. |
 
-Beyond the distance where the vegetation objects stop, the same tree-cover rule colours the ground, so the forest carries on into the distance.
+The last three routes are virtual camera paths. The model is for exploration, not field navigation. **Vista** is an independent camera. The metrics and elevation profile track the route cursor. Distances are horizontal polyline lengths, and ascent is computed from a smoothed elevation profile.
 
-Shading adds the sandstone layers by elevation (Kayenta red, then Navajo red, salmon and cream), bedding planes, cross-bed laminae, vertical joints, hairline cracks and desert varnish. At Scout Lookout the walker turns toward the longest sight line, and at the summit the view pans a full circle. Lighting uses the sun's true position for the chosen date and time, SDF soft shadows, ambient occlusion and a horizon-based measure of how much sky the canyon walls leave open. A warm fill stands in for light bounced off the sunlit red walls, and Rayleigh and Mie haze give aerial perspective.
+## Controls
 
-The page lowers its render resolution while things move, to hold its frame rate, and renders one full-resolution frame when you stop.
+- Click the title to choose a destination or viewpoint. Link directly to a camera with `?scene=zion&view=1` (zero-based) or start walking at `?scene=zion&mode=hike`.
+- Drag to look around. Play or Space starts and pauses the route. Drag the elevation profile or use its arrow keys to seek.
+- Keys 1–4 select Hike, Drone, Free and Vista. Scroll or pinch to move the drone, change the vista lens or fly forward. In Free, use WASD to move, Q/E to descend or climb, and Shift to speed up.
+- Open settings to change local time, date, speed, layers and quality. Adaptive mode reduces resolution in motion and redraws at full resolution when idle. The clock uses a per-scene UTC offset for each of four representative dates.
+- In Zion, choose a photo to compare the view with a matched camera. Drag the divider or use the slider. **3D photo** projects the image into space. Drag left or right to move the camera up to two metres either way. Use the arrow buttons to browse photos and Escape to return. Photo pins on the profile and in the scene are optional.
+- The Earth viewpoint uses the supplied coordinates and heading. The camera is raised to clear the measured terrain. A link opens the original Google Earth reference. The viewer uses no Google imagery.
 
-## Real photos, placed where they were taken
-
-The page has eight geotagged photos from Wikimedia Commons. Each one has a pin in the scene, a cone showing its view direction and width, and a numbered marker on the elevation profile. To open one, click its pin, its marker on the profile, or its thumbnail under Settings. The page then puts the camera where the photo was taken. It uses the photo's compass heading, tilt and lens width, and the photo's date and time for the sun. A divider swipes between the photo and the render.
-
-The photos come with a position only. Their geotags are good to tens of metres, and only two of them record a heading. `fit_photos.py` works out the rest by matching each photo's skyline to the skyline the elevation model gives from that spot:
-
-1. **Stand point.** Within 80 m of the trail, the camera moves to the nearest trail point, because these were taken by hikers on the trail. The Great White Throne photo was taken by the river, so it stays at its geotag.
-2. **Horizon.** From that point, it finds the terrain's highest elevation angle on every bearing, every 0.25°, out to 11 km. This uses both grids and allows for earth curvature and refraction.
-3. **Photo skyline.** In each column of the photo, it finds the first run of terrain pixels: red rock, plants or shadow, as opposed to blue sky or cloud.
-4. **Camera.** A pinhole camera, or a cylinder for a stitched panorama, turns columns into bearings and rows into elevation angles. A grid search over heading and horizontal field of view sets the tilt from the median offset. The score is the mean error of the best 80 % of columns, so trees in front of the skyline do no harm.
-
-In a canyon, the skyline facing one way can match about as well as facing the other way. So each photo searches only the bearings its subject allows: down-canyon views search south, Observation Point northeast, the Great White Throne southeast. Where the camera recorded a heading, it is shown next to the fitted one. Every fit leaves an overlay of the predicted skyline on the photo in `fit/` (not committed), which you can check by eye.
-
-| Photo | By, licence | Facing | Tilt | Width | Skyline error |
-|---|---|---|---|---|---|
-| Great White Throne from the Virgin River near the Grotto | Greg Willis, CC BY-SA 2.0 | 139° | +28.7° | 28° | 0.8° |
-| Down Zion Canyon, Angels Landing | Greg Willis, CC BY-SA 2.0 | 182° | -3.5° | 36° | 0.5° |
-| Zion Canyon from Angels Landing | Greg Willis, CC BY-SA 2.0 | 202° | -8.1° | 56° | 0.6° |
-| Down Zion Canyon at sunset, Angels Landing | Diliff, CC BY-SA 3.0 | 200° | -5.2° | 32° | 0.4° |
-| Down canyon from near Scout Lookout | Akos Kokai, CC BY 2.0 | 202° | -4.3° | 28° | 1.0° |
-| Down canyon from the summit | Akos Kokai, CC BY 2.0 | 198° | -12.3° | 58° | 0.3° |
-| Observation Point from the summit | Dave Conger, CC BY 2.0 | 54° (camera: 78°) | +3.8° | 36° | 0.9° |
-| Observation Point from the summit | Tim Sackton, CC BY-SA 2.0 | 92° (camera: 81°) | -3.2° | 70° | 1.1° |
-
-Errors are the mean gap between the predicted and photographed skyline over the best 80 % of columns. Three candidates were left out:
-- a summit panorama whose geotag is 270 m below the summit;
-- a cliff close-up with no skyline;
-- a stitched 120° panorama that fits no single lens.
-
-A batch of Flickr uploads that all share one placeholder coordinate was also left out.
+## Run and verify
 
 ```sh
-python3 fit_photos.py photos_src.json   # downloads 1280 px thumbnails to .cache/photos, writes photos.json, photos/ and fit/
+python3 -m http.server 4196
+# open http://localhost:4196/
+node --test tests/fields.mjs
+# Optional, with Playwright and Chromium installed, while the server runs
+CHROMIUM=/usr/bin/chromium node tests/viewer.cjs
 ```
 
-## Make another hike
+Use Node 22.7+ for the tests. The browser test accepts `BASE_URL` (include the trailing slash) and `CAPTURE` (an existing screenshot directory). GitHub Pages serves `main` from the repository root. All fetches and asset URLs are relative.
 
-`prep_hike.py` fetches the elevation tiles and OpenStreetMap ways and writes `terrain.png`, `terrain_far.png` and `hike.json`:
+## Rendering
+
+**Terrain.** The viewer decodes packed elevation PNGs and computes local slope bounds and two maximum-height envelopes with separable sliding maxima. The fragment shader skips empty air and uses slope-scaled height gaps near the surface. A sign change triggers six steps of bisection. The minimum step grows with distance to control the cost at grazing angles. This is an approximate height-field tracer. It can miss thin features. The 3D displacement on cliffs, the cut trail bench and the river channel alter the surface before intersection.
+
+**Solid objects.** The fragment shaders trace distance estimates inside bounded regions. Animals use blended ellipsoids and tapered capsules. The stones are displaced rounded boxes. The pyramids intersect sloped half-spaces with a horizontal cap. These surfaces write the same depth convention as the terrain. WebGL draws a covering triangle to launch shaders and point primitives for splats. There are no scene triangle meshes.
+
+**Splats.** Plants grow in deterministic world-space cells. Each Gaussian has a centre, colour, opacity and covariance `r²I + aaᵀ`, where `a` is its long axis. The vertex shader transforms the covariance into camera space and projects it through the local perspective Jacobian. A pixel filter broadens the footprint, with opacity scaled by the square root of the determinant ratio. The fragment shader evaluates the inverse covariance within a point sprite. Splats are depth-tested against solids and blended back to front. Sorting is approximate under large rotations and point sizes are limited by the device.
+
+**Light.** Solar direction uses latitude, longitude, day and local clock time. Terrain shadows use a secondary march. Angular horizon samples estimate ambient occlusion. Local objects use approximate projected shadows. A directional sky, procedural clouds, distance-dependent extinction, triplanar rock textures and a filmic colour curve tie the passes together.
+
+### Photo reconstruction
+
+`fit_photos.py` snaps suitable geotags to the route, predicts the terrain horizon and searches for lens width, heading and tilt to match the visible skyline. It scores the best 80% of columns to reduce the effect of foreground objects. The current fits have mean inlier errors of 0.27°–1.26°. See [photos.json](photos.json) for individual fits, authors, original links and licences.
+
+When **3D photo** is selected, [photo.js](photo.js) reconstructs each sample ray from that camera, intersects it with the elevation grids and assigns the source colour to a Gaussian at that depth. Sky rays land on a distant shell. The samples are depth-bucketed and drawn with the same splat shader as the plants. This is a single-view approximation. Tree branches, people and hidden surfaces have no measured depth, so moving sideways can stretch the foreground or reveal gaps. The eight photos do not provide overlapping coverage for a trained, free-roaming 3D Gaussian reconstruction.
+
+### Method references
+
+- [Hart, Sphere Tracing](https://doi.org/10.1007/s003710050084) on distance bounds and implicit surfaces.
+- [Donnelly, Per-Pixel Displacement Mapping with Distance Functions](https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-8-pixel-displacement-mapping-distance-functions) on accelerating displacement intersection.
+- [Kerbl et al., 3D Gaussian Splatting](https://arxiv.org/abs/2308.04079), especially §4 on projected covariance. This viewer generates Gaussian parameters procedurally or from camera rays.
+- [Yu et al., Mip-Splatting](https://arxiv.org/abs/2311.16493), equation 10 for the screen-space filter and energy compensation.
+
+## Add or rebuild a scene
+
+Data preparation uses Python 3, NumPy and Pillow. Only the lidar conversion also needs the GDAL command-line tools. The browser requires none of these.
+
+1. Put a new hike into its own directory. Find connected OpenStreetMap way IDs in walking order. The preparation script orients them automatically. For example, to generate a separate copy of the Zion route from Terrain Tiles, run the command below.
+2. Add an entry to [scenes.js](scenes.js) with the path (trailing slash), title, place, four UTC offsets in hours for March, June, October and December, and at least one camera. The camera tuple is `[label, east, altitude, south, compass heading, pitch, focal length]`. Horizontal positions use local metres from the northwest grid corner. Altitude is metres above sea level or `null` for an eye-height camera. Angles are degrees, positive pitch looks up. Focal length is in half-frame heights.
+3. Choose textures and a biome. The canyon palette and vegetation elevations are tuned for Zion. The other bundled biomes have site-specific models, so add a material branch in [terrain.glsl](shaders/terrain.glsl) and register optional solids in [models.js](models.js) for a different environment. Use `photos: true` only with corresponding fitted camera data and image files.
+4. Visit `?scene=yourKey`. The existing camera, profile, shadow, depth and splat passes work in the same local coordinates.
 
 ```sh
 python3 prep_hike.py --name "Angels Landing" --park "Zion National Park" \
   --ways 319476866,14326780,14326838,699459770,1119663109,699459773,699460645,1558914500,699459772,699460644,14326868 \
   --zoom 15 --size 1536 --start-label "The Grotto" \
-  --section "Scout Lookout:Angels Landing:Chains section" --out .
+  --section "Scout Lookout:Angels Landing:Chains section" --out scenes/example
 ```
 
-To do another trail:
+To rebuild the bundled data from the repository root, run `python3 scripts/lidar.py` for the Zion near grid (about 770 MB of source downloads), `python3 fit_photos.py photos_src.json` to refit the photos, or `python3 scripts/tours.py` for the other three destinations. These commands overwrite their respective outputs. The Zion script preserves the original Mercator footprint and local route coordinates. The other scenes use Terrain Tiles at zoom levels 14 and 11, resampled to grids at 8 and 64 metres. Grid spacing does not imply that level of detail in the underlying survey.
 
-1. Find the trail's way ids on openstreetmap.org. Use the query tool, or click the trail and read the id in the URL.
-2. List the ids in walking order. Each way is flipped automatically to join the previous one.
-3. For long trails, use `--zoom 14` or a larger `--size`. The grid is centred on the trail. `--far-zoom` and `--far-size` set the wide grid (default 12 and 768, about 23 km).
+## Sources and licences
 
-The page reads everything from `hike.json`, so it needs no changes. The rock colours and the tree-cover rule follow Zion's elevations; another park needs its own palette in `rockCol()` and cover in `treeCover()` in `index.html`.
-
-Requirements: Python 3 with numpy and Pillow.
-
-## Limits
-
-- **Coarse elevation data.** It is about 10 m resolution, so narrow features are softened. Angels Landing's fin is narrower and steeper than shown, and the trail's height through Walter's Wiggles follows that smoothed surface.
-- **Mapped distance, not walked distance.** Distances come from the mapped line. The real walk is a little longer because switchbacks are simplified on the map.
-- **Untested frame rate.** It was tested only in headless Chromium with software WebGL, so frame rates on real GPUs have not been measured.
-
-## Data and licences
-
-- Elevation: USGS 3DEP via [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (public domain in the US).
-- Trail, river, road and place names: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
-- Photos in `photos/`: from Wikimedia Commons, each under its own licence (CC BY 2.0, CC BY-SA 2.0 or CC BY-SA 3.0) and credited in `photos.json` and on the page with a link to its file page. They are reduced to 1280 px and otherwise unaltered.
-- Inspired by SDF terrain demos such as the "mote" engine teaser by @3merillon. That engine's code is not public, and nothing here is taken from it.
+- [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) Zion NP 2016 QL1 and QL2 one-metre DEMs, public domain. [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) provides the coarse elevations and the three additional regions. See the dataset for source-specific credits.
+- Zion trail, roads, river and place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+- Zion photographs from [Wikimedia Commons](photos.json), reduced to 1280 px, by Greg Willis, Diliff, Akos Kokai, Dave Conger and Tim Sackton. Individual images and their photo-derived splat views retain their respective [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) or [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) terms. The comparison panel credits each source.
+- [Poly Haven](https://polyhaven.com/license) CC0 diffuse textures [Rock Face](https://polyhaven.com/a/rock_face), [Rocky Trail](https://polyhaven.com/a/rocky_trail), [Red Sand](https://polyhaven.com/a/red_sand), [Old Sandstone 02](https://polyhaven.com/a/old_sandstone_02), [Lichen Rock](https://polyhaven.com/a/lichen_rock), [Sparse Grass](https://polyhaven.com/a/sparse_grass) and [Withered Grass](https://polyhaven.com/a/withered_grass).
+- Layout references include [English Heritage on Stonehenge](https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/history/description/) and dimensions and locations for [Khufu](https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza), [Khafre](https://en.wikipedia.org/wiki/Pyramid_of_Khafre) and [Menkaure](https://en.wikipedia.org/wiki/Pyramid_of_Menkaure).
+- The original SDF hike was inspired by the “mote” engine teaser by @3merillon.

@@ -1,0 +1,71 @@
+{
+  "size": 512,
+  "hmin": 1529,
+  "hscale": 50,
+  "hmax": 1597.1263076364867,
+  "mpp": 8,
+  "name": "Maasai Mara",
+  "park": "Rift Valley \u2022 Kenya",
+  "center": [
+    -1.49,
+    35.14
+  ],
+  "trail": [
+    [
+      2048,
+      2048
+    ],
+    [
+      2048,
+      2008
+    ],
+    [
+      2032,
+      1968
+    ],
+    [
+      2053,
+      1924
+    ],
+    [
+      2066,
+      1853
+    ]
+  ],
+  "waypoints": [
+    {
+      "i": 0,
+      "name": "Acacia plain"
+    },
+    {
+      "i": 1,
+      "name": "Elephant herd"
+    },
+    {
+      "i": 2,
+      "name": "Giraffes"
+    },
+    {
+      "i": 3,
+      "name": "Zebras"
+    },
+    {
+      "i": 4,
+      "name": "Grasslands"
+    }
+  ],
+  "rivers": [],
+  "roads": [],
+  "far": {
+    "size": 512,
+    "hmin": 1454,
+    "hscale": 50,
+    "hmax": 1899.0470948587754,
+    "mpp": 64,
+    "origin": [
+      -14336,
+      -14336
+    ]
+  },
+  "attribution": "Terrain Tiles on AWS. Illustrative route and scenery. Not for navigation."
+}
