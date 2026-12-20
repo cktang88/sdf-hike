@@ -52,3 +52,10 @@ for (const [id, s] of Object.entries(scenes)) {
     }
   });
 }
+
+test('reusing a biome does not import the original monuments or wildlife', () => {
+  for (const biome of ['meadow', 'savanna', 'desert']) {
+    const build = modelFactory({ biome }, () => 2, 0);
+    assert.deepEqual(build([2048, 5, 2048], 0, null, true), []);
+  }
+});

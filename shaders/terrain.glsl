@@ -1,7 +1,7 @@
 out vec4 fragColor;
 uniform sampler2D uH,uHF,uT,uF,uShade;
 uniform vec4 uFar,uTB,uShadowBox;
-uniform float uMpp,uWidth,uTop,uProg;
+uniform float uMpp,uWidth,uTop,uProg,uFloor;
 uniform vec3 uLay;
 
 vec4 sampleGrid(sampler2D tex,vec2 uv){
@@ -50,7 +50,7 @@ float surface(vec3 p,vec4 h,float fp){
   vec2 q=vec2(x.x+x.y*.71,p.y)*vec2(.046,.19);
   float ledges=noise(q+noise(x*.08)*.47)+.37*noise(q*3.8)-.685;
   y+=(1.-bench)*(.38*(noise(x*.28)-.5)+cliff*ledges*3.);
-#elif defined(MEADOW)
+#elif defined(HENGE)
   float r=length(x-2048.);
   y-=.48*exp(-sq((r-48.)/2.4))-.65*exp(-sq((r-53.)/2.6));
 #elif defined(DESERT)
@@ -164,10 +164,11 @@ vec3 material(vec3 p,vec3 n,float fp,vec2 ft,vec4 tr){
   vec3 soil=textureLod(uSoil,x/5.,max(0.,log2(fp*190.))).rgb;
   float scatter=fbm(x*.4);
 #ifdef CANYON
-  float e=E+(broad-.5)*94.+(noise(x*.047)-.5)*9.;
-  vec3 c=mix(vec3(.27,.111,.063),vec3(.49,.18,.084),smoothstep(1380.,1540.,e));
-  c=mix(c,vec3(.73,.42,.235),smoothstep(1575.,1675.,e));
-  c=mix(c,vec3(.81,.66,.47),smoothstep(1710.,1810.,e));
+  float relative=p.y-uFloor;
+  float e=relative+(broad-.5)*94.+(noise(x*.047)-.5)*9.;
+  vec3 c=mix(vec3(.27,.111,.063),vec3(.49,.18,.084),smoothstep(80.,240.,e));
+  c=mix(c,vec3(.73,.42,.235),smoothstep(275.,375.,e));
+  c=mix(c,vec3(.81,.66,.47),smoothstep(410.,510.,e));
   vec3 stoneA=stone(p,n,fp,120.)*vec3(2.66,3.64,4.94);
   vec3 stoneB=stone(p+82.,n,fp,10.)*vec3(2.66,3.64,4.94);
   float s=x.x*.83+x.y*.56;
@@ -178,7 +179,7 @@ vec3 material(vec3 p,vec3 n,float fp,vec2 ft,vec4 tr){
   c*=mix(vec3(1.),stoneA,.94)*mix(vec3(1.),stoneB,.64);
   c*=.73+.44*band+.15*noise(vec2(s*.7,E*.52))-.16*seam*(1.-smoothstep(.55,3.,fp));
   c=mix(c,c*vec3(.26,.29,.34),stain*(1.-sat(n.y)));
-  float meadow=smoothstep(.55,.92,n.y)*max(1.-smoothstep(1320.,1380.,E),.48);
+  float meadow=smoothstep(.55,.92,n.y)*max(1.-smoothstep(20.,80.,relative),.48);
   float green=sat((noise(x*.053)*.5+scatter*.5-.2)*1.8);
   vec3 grass=mix(vec3(.18,.205,.065),vec3(.33,.242,.075),step(1.5,uSeason));
   vec3 dirt=mix(vec3(.36,.205,.125),grass,green);
@@ -201,14 +202,14 @@ vec3 material(vec3 p,vec3 n,float fp,vec2 ft,vec4 tr){
   return mix(grass*(.4+soil)*(.68+.64*scatter),vec3(.46,.21,.085),track);
 #endif
 }
-#ifdef DESERT
+#ifdef PYRAMIDS
 #include pyramids
 #endif
 void main(){
   vec3 rd=ray();
   float t=march(uCam,rd);
   vec3 col;
-#ifdef DESERT
+#ifdef PYRAMIDS
   vec3 pyramid;
   float hit=castPyramids(rd,t,pyramid);
   if(hit>0.){
@@ -231,7 +232,7 @@ void main(){
     vec3 c=material(p,n,fp,ft,tr);
     float sh=shadow(p+n*(.38+fp*.52),fp);
     float ao=occlusion(p,n);
-#ifdef DESERT
+#ifdef PYRAMIDS
     sh*=pyramidShadow(p);
 #endif
     vec2 uv=(p.xz-uShadowBox.xy)/uShadowBox.zw;

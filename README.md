@@ -32,7 +32,7 @@ node --test tests/fields.mjs
 CHROMIUM=/usr/bin/chromium node tests/viewer.cjs
 ```
 
-Use Node 22.7+ for the tests. The browser test accepts `BASE_URL` (include the trailing slash) and `CAPTURE` (an existing screenshot directory). GitHub Pages serves `main` from the repository root. All fetches and asset URLs are relative.
+Use Node 22.7+ for the tests. The browser test accepts `BASE_URL` (include the trailing slash) and `CAPTURE` (an existing screenshot directory). GitHub Pages serves the root of `gh-pages`. Publish a tested commit on `main` with `git push origin main main:gh-pages`. All fetches and asset URLs are relative.
 
 ## Rendering
 
@@ -63,7 +63,7 @@ Data preparation uses Python 3, NumPy and Pillow. Only the lidar conversion also
 
 1. Put a new hike into its own directory. Find connected OpenStreetMap way IDs in walking order. The preparation script orients them automatically. For example, to generate a separate copy of the Zion route from Terrain Tiles, run the command below.
 2. Add an entry to [scenes.js](scenes.js) with the path (trailing slash), title, place, four UTC offsets in hours for March, June, October and December, and at least one camera. The camera tuple is `[label, east, altitude, south, compass heading, pitch, focal length]`. Horizontal positions use local metres from the northwest grid corner. Altitude is metres above sea level or `null` for an eye-height camera. Angles are degrees, positive pitch looks up. Focal length is in half-frame heights.
-3. Choose textures and a biome. The canyon palette and vegetation elevations are tuned for Zion. The other bundled biomes have site-specific models, so add a material branch in [terrain.glsl](shaders/terrain.glsl) and register optional solids in [models.js](models.js) for a different environment. Use `photos: true` only with corresponding fitted camera data and image files.
+3. Reuse `canyon`, `meadow`, `savanna` or `desert` as the biome. Omit `landmark` to leave out the site-specific models and earthworks. Set `canyonFloor` in metres above sea level for the local rock and vegetation bands. It defaults to the minimum elevation. See [terrain.glsl](shaders/terrain.glsl) for materials and [models.js](models.js) for solid models. Use `photos: true` only with corresponding fitted camera data and image files.
 4. Visit `?scene=yourKey`. The existing camera, profile, shadow, depth and splat passes work in the same local coordinates.
 
 ```sh

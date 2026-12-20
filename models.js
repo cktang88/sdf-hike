@@ -168,9 +168,9 @@ function circle(base) {
 }
 
 export function modelFactory(scene, hAt, base) {
-  const staticModels = scene.biome === 'meadow' ? circle(base) : [];
+  const staticModels = scene.landmark === 'henge' ? circle(base) : [];
   return (cam, time, hiker, objects) => {
-    const models = scene.biome === 'savanna' ? wildlife(time, hAt) : staticModels.slice();
+    const models = scene.landmark === 'herd' ? wildlife(time, hAt) : staticModels.slice();
     if (hiker) {
       const h = group(hiker);
       h.oval(7, 0, 1.2, 0, 0.244, 0.366, 0.189);

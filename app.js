@@ -230,7 +230,7 @@ async function start() {
   const vista = {};
   function goView(i) {
     view = i;
-    const [label, x, y, z, heading, pitch, lens] = scene.views[i];
+    const [, x, y, z, heading, pitch, lens] = scene.views[i];
     Object.assign(vista, {
       x,
       y: y == null ? hAt(x, z) + (scene.eye || 1.7) : y - meta.hmin,
@@ -951,7 +951,7 @@ async function start() {
     Object.assign(free, { x: ex, z: ez, y: Math.max(gmax, hAny(ex, ez)) + 1.7 + 0.8 });
     Object.assign(free, { yaw: p.heading * D2R, pitch: p.pitch * D2R });
     cmp.pose = { ...free };
-    $('cImg').src = 'photos/' + p.id + '.jpg';
+    $('cImg').src = scene.path + 'photos/' + p.id + '.jpg';
     $('cImg').alt = p.caption;
     $('cTtl').textContent = `${k + 1}. ${p.caption}`;
     $('cBy').innerHTML =
@@ -1076,7 +1076,7 @@ async function start() {
     $('thumbs').innerHTML = photos
       .map(
         (p, k) =>
-          `<button data-photo="${k}" title="${esc(p.caption)}" aria-label="Photo ${k + 1}: ${esc(p.caption)}"><img src="photos/${p.id}_t.jpg" alt="" loading="lazy"><b>${k + 1}</b></button>`,
+          `<button data-photo="${k}" title="${esc(p.caption)}" aria-label="Photo ${k + 1}: ${esc(p.caption)}"><img src="${esc(scene.path)}photos/${p.id}_t.jpg" alt="" loading="lazy"><b>${k + 1}</b></button>`,
       )
       .join('');
     $('thumbs').onclick = (e) => {

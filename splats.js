@@ -102,7 +102,12 @@ export function foliage({ cam, rot, focal, aspect, scene, hAt, season, trailDist
         const x = (i + random()) * spacing,
           z = (j + random()) * spacing,
           d = Math.hypot(x - cam[0], z - cam[2]);
-        if (d > reach || d < clear + 2 || (meadow && Math.hypot(x - 2048, z - 2048) < 205)) continue;
+        if (
+          d > reach ||
+          d < clear + 2 ||
+          (scene.landmark === 'henge' && Math.hypot(x - 2048, z - 2048) < 205)
+        )
+          continue;
         const y = hAt(x, z);
         if (!visible(x, y + 3, z, 9) || trailDist(x, z) < 3) continue;
         const sl = Math.hypot(hAt(x + 2, z) - y, hAt(x, z - 2) - y) / 2;
@@ -110,7 +115,7 @@ export function foliage({ cam, rot, focal, aspect, scene, hAt, season, trailDist
         const h = (savanna ? 4.5 : meadow ? 6 : 1.4) + (savanna ? 3.1 : meadow ? 6 : 4.7) * random();
         tree(x, y, z, h, h * (savanna ? 0.87 : 0.39), random, d);
       }
-    if (savanna)
+    if (scene.landmark === 'herd')
       for (const [x, z, h] of [
         [-10, -21, 5.7],
         [16, -29, 7],
@@ -135,7 +140,7 @@ export function foliage({ cam, rot, focal, aspect, scene, hAt, season, trailDist
             z = (b + r()) * cell,
             y = hAt(x, z);
           if (
-            (scene.biome === 'canyon' && y > 1720 - base) ||
+            (scene.biome === 'canyon' && y > (scene.canyonFloor ?? base) - base + 420) ||
             !visible(x, y, z, 0.47) ||
             trailDist(x, z) < 1.25 ||
             Math.hypot(x - cam[0], z - cam[2]) < clear

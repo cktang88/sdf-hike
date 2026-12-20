@@ -32,6 +32,7 @@ export async function renderer(gl, grid) {
         '#version 300 es\n#define ' +
           scene.biome.toUpperCase() +
           '\n' +
+          (scene.landmark ? '#define ' + scene.landmark.toUpperCase() + '\n' : '') +
           (lin ? '#define HWLIN\n' : '') +
           code,
       );
@@ -102,6 +103,7 @@ export async function renderer(gl, grid) {
   gl.useProgram(world.p);
   gl.uniform4f(world.uFar, ...F.origin, F.size * F.mpp, F.mpp);
   gl.uniform1f(world.uWidth, N * meta.mpp);
+  if (world.uFloor) gl.uniform1f(world.uFloor, (scene.canyonFloor ?? meta.hmin) - meta.hmin);
   gl.uniform1f(world.uMpp, meta.mpp);
   let top = meta.hmax - meta.hmin;
   for (const h of HF) top = Math.max(top, h);
